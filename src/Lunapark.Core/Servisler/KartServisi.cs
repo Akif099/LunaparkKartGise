@@ -64,6 +64,21 @@ public class KartServisi
         _veri.Kaydet();
     }
 
+    public void YenidenAktifEt(string kartNo)
+    {
+        KartGetir(kartNo).YenidenAktifEt();
+        _veri.Kaydet();
+    }
+
+    /// <summary>Kartın işlemlerini yeniden eskiye doğru, oyuncak bilgisiyle getirir.</summary>
+    public List<Islem> Gecmis(int kartId)
+    {
+        // Aynı oturumda yüklenen oyuncakları EF Core işlemlere kendisi bağlar.
+        _veri.Oyuncaklar.Listele();
+        return _veri.Islemler.Listele(i => i.KartId == kartId)
+            .OrderByDescending(i => i.Id).ToList();
+    }
+
     private Vardiya VardiyaGetir(int id)
         => _veri.Vardiyalar.Getir(id) ?? throw new KayitBulunamadiException("Vardiya bulunamadı.");
 

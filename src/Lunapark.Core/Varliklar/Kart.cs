@@ -85,7 +85,7 @@ public abstract class Kart : TemelVarlik
         Durum = KartDurumu.Kapali;
     }
 
-    public override string ToString() => $"{KartNo} ({Tur}) - {Bakiye:N2} TL";
+    public override string ToString() => $"{KartNo} ({Tur.Metin()}) - {Bakiye:N2} TL";
 
     private void AktifOlmali()
     {

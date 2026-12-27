@@ -37,11 +37,11 @@ public class YetersizBakiyeException : LunaparkException
 public class KartKullanilamazException : LunaparkException
 {
     public KartKullanilamazException(string kartNo, KartDurumu durum)
-        : base($"{kartNo} numaralı kart kullanılamaz (durum: {durum}).") { }
+        : base($"{kartNo} numaralı kart kullanılamaz (durum: {durum.Metin()}).") { }
 }
 
 public class OyuncakKapaliException : LunaparkException
 {
     public OyuncakKapaliException(string ad, OyuncakDurumu durum)
-        : base($"{ad} şu an hizmet vermiyor (durum: {durum}).") { }
+        : base($"{ad} şu an hizmet vermiyor (durum: {durum.Metin()}).") { }
 }
