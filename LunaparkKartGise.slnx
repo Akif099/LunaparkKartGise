@@ -2,6 +2,7 @@
   <Folder Name="/src/">
     <Project Path="src/Lunapark.Core/Lunapark.Core.csproj" />
     <Project Path="src/Lunapark.Data/Lunapark.Data.csproj" />
+    <Project Path="src/Lunapark.UI/Lunapark.UI.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Lunapark.Tests/Lunapark.Tests.csproj" />

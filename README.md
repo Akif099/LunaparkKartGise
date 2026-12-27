@@ -3,25 +3,26 @@
 Lunaparklarda kullanılan ön ödemeli kart sisteminin masaüstü uygulaması. Ziyaretçi gişeden kart alır,
 karta para yükler ve oyuncaklara kartını okutarak biner.
 
-> Geliştirme sürüyor. Şu an iş kuralları ve veritabanı katmanı hazır; arayüz henüz eklenmedi.
+> Geliştirme sürüyor. Giriş ve gişe ekranları çalışıyor; diğer ekranlar sırada.
 
 ## Hazır olanlar
 
 - Standart, öğrenci (%20) ve VIP (%30) kart; her türün ücret hesabı farklı
-- Para yükleme, turnikeden geçiş, iade ve kayıp kart bildirimi
+- Gişe ekranı: kart açma, para yükleme, iade, kayıp bildirimi ve işlem geçmişi
+- Turnikeden geçiş kuralları (ekranı henüz yok)
 - Vardiya açma/kapama ve kasa farkı hesabı
-- Şifreli personel girişi
+- İlk kurulumda yönetici hesabı oluşturma ve şifreli personel girişi
 
 ## Yapılacaklar
 
-- DevExpress arayüzü
+- Turnike, oyuncak ve personel yönetimi ekranları
 - PDF raporlar
 - Yapay zeka asistanı
 - Kurulum dosyası (setup)
 
 ## Teknolojiler
 
-C# / .NET 10, SQLite, Entity Framework Core 10, xUnit
+C# / .NET 10, Windows Forms, DevExpress WinForms 26.2, SQLite, Entity Framework Core 10, xUnit
 
 ## Yapı
 
@@ -29,13 +30,16 @@ C# / .NET 10, SQLite, Entity Framework Core 10, xUnit
 |---|---|
 | `src/Lunapark.Core` | Sınıflar, iş kuralları, arayüzler (interface) |
 | `src/Lunapark.Data` | Entity Framework Core ile veri erişimi |
+| `src/Lunapark.UI` | Windows Forms + DevExpress ekranları |
 | `tests/Lunapark.Tests` | Otomatik testler |
 
 ## Çalıştırma
 
-.NET 10 SDK gerekir.
+.NET 10 SDK ve DevExpress lisans anahtarı (deneme sürümü olabilir) gerekir. Anahtar `%AppData%\DevExpress` klasörüne konur,
+repoya yüklenmez. İlk açılışta uygulama yönetici hesabı oluşturmanızı ister.
 
 ```
 dotnet build
 dotnet test
+dotnet run --project src/Lunapark.UI
 ```

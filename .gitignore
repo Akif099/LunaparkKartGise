@@ -487,3 +487,4 @@ $RECYCLE.BIN/
 *.db-wal
 appsettings.Local.json
 *.secret
+DevExpress_License.txt
