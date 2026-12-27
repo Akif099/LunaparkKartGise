@@ -3,19 +3,20 @@
 Lunaparklarda kullanılan ön ödemeli kart sisteminin masaüstü uygulaması. Ziyaretçi gişeden kart alır,
 karta para yükler ve oyuncaklara kartını okutarak biner.
 
-> Geliştirme sürüyor. Giriş ve gişe ekranları çalışıyor; diğer ekranlar sırada.
+> Geliştirme sürüyor. Giriş, gişe, turnike ve oyuncak yönetimi ekranları çalışıyor; diğer ekranlar sırada.
 
 ## Hazır olanlar
 
 - Standart, öğrenci (%20) ve VIP (%30) kart; her türün ücret hesabı farklı
 - Gişe ekranı: kart açma, para yükleme, iade, kayıp bildirimi ve işlem geçmişi
-- Turnikeden geçiş kuralları (ekranı henüz yok)
+- Turnike ekranı: kart okutma, türüne göre ücret düşme
+- Oyuncak yönetimi (yalnızca yönetici): ekleme, listeleme, düzenleme, silme
 - Vardiya açma/kapama ve kasa farkı hesabı
 - İlk kurulumda yönetici hesabı oluşturma ve şifreli personel girişi
 
 ## Yapılacaklar
 
-- Turnike, oyuncak ve personel yönetimi ekranları
+- Personel yönetimi ekranı
 - PDF raporlar
 - Yapay zeka asistanı
 - Kurulum dosyası (setup)

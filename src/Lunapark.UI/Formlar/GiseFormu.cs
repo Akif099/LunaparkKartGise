@@ -170,6 +170,21 @@ public class GiseFormu : TemelForm
         KartBul(_kartNo!);
     }
 
+    // ---------- Diğer ekranlar ----------
+
+    private void TurnikeAc()
+    {
+        using (var form = new TurnikeFormu(_veritabani))
+            form.ShowDialog(this);
+        if (_kartNo is not null) KartBul(_kartNo); // Turnikede bakiye değişmiş olabilir.
+    }
+
+    private void OyuncaklariAc()
+    {
+        using var form = new OyuncakYonetimFormu(_veritabani);
+        form.ShowDialog(this);
+    }
+
     private void KartGoster(Kart? kart, List<Islem> islemler)
     {
         _kart = kart;
@@ -200,11 +215,11 @@ public class GiseFormu : TemelForm
     {
         var panel = new TableLayoutPanel
         {
-            Dock = DockStyle.Top, AutoSize = true, ColumnCount = 3, Padding = new Padding(16, 10, 16, 10),
+            Dock = DockStyle.Top, AutoSize = true, ColumnCount = 5, Padding = new Padding(16, 10, 16, 10),
         };
         panel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        panel.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        panel.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        for (int i = 0; i < 4; i++)
+            panel.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
 
         LabelControl personel = Etiket("lblPersonel", 12F, FontStyle.Bold);
         personel.Text = $"{_personel.AdSoyad} ({_personel.Rol.Metin()})";
@@ -213,6 +228,11 @@ public class GiseFormu : TemelForm
         panel.Controls.Add(personel);
         panel.Controls.Add(_lblVardiya);
         panel.Controls.Add(_btnVardiya);
+        panel.Controls.Add(Dugme("btnTurnike", "Turnike", TurnikeAc, 110));
+
+        SimpleButton oyuncaklar = Dugme("btnOyuncaklar", "Oyuncaklar", OyuncaklariAc, 120);
+        oyuncaklar.Visible = _personel.Rol == PersonelRolu.Yonetici;
+        panel.Controls.Add(oyuncaklar);
         return panel;
     }
 
@@ -255,12 +275,7 @@ public class GiseFormu : TemelForm
 
     private Control IslemPaneli()
     {
-        var gorunum = new GridView(_grid);
-        _grid.MainView = gorunum;
-        gorunum.OptionsBehavior.Editable = false;
-        gorunum.OptionsView.ShowGroupPanel = false;
-        gorunum.OptionsView.EnableAppearanceEvenRow = true;
-
+        GridView gorunum = ListeGorunumu(_grid);
         SutunEkle(gorunum, nameof(IslemSatiri.Tarih), "Tarih", 150, FormatType.DateTime, "dd.MM.yyyy HH:mm");
         SutunEkle(gorunum, nameof(IslemSatiri.Islem), "İşlem", 100);
         SutunEkle(gorunum, nameof(IslemSatiri.Oyuncak), "Oyuncak", 150);
@@ -271,29 +286,4 @@ public class GiseFormu : TemelForm
         grup.Controls.Add(_grid);
         return grup;
     }
-
-    private static void SutunEkle(GridView gorunum, string alan, string baslik, int genislik,
-        FormatType bicimTuru = FormatType.None, string bicim = "")
-    {
-        var sutun = gorunum.Columns.AddVisible(alan, baslik);
-        sutun.Width = genislik;
-        sutun.DisplayFormat.FormatType = bicimTuru;
-        sutun.DisplayFormat.FormatString = bicim;
-    }
-
-    private static LabelControl Etiket(string ad, float boyut, FontStyle stil = FontStyle.Regular)
-    {
-        var etiket = new LabelControl { Name = ad };
-        etiket.Appearance.Font = new Font("Segoe UI", boyut, stil);
-        return etiket;
-    }
-
-    private static SimpleButton Dugme(string ad, string metin, Action tiklaninca, int genislik)
-    {
-        var dugme = new SimpleButton { Name = ad, Text = metin, Width = genislik, Height = 38 };
-        dugme.Click += (_, _) => tiklaninca();
-        return dugme;
-    }
-
-    private static FlowLayoutPanel Satir() => new() { AutoSize = true, WrapContents = false, Margin = new Padding(0) };
 }

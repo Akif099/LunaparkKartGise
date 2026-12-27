@@ -1,4 +1,7 @@
+using DevExpress.Utils;
 using DevExpress.XtraEditors;
+using DevExpress.XtraGrid;
+using DevExpress.XtraGrid.Views.Grid;
 using Lunapark.Core.Arayuzler;
 using Lunapark.Core.Istisnalar;
 using Lunapark.Data;
@@ -20,8 +23,11 @@ public abstract class TemelForm : XtraForm
         StartPosition = FormStartPosition.CenterScreen;
     }
 
-    /// <summary>İşi yeni bir oturumda çalıştırır. Hata olursa mesaj gösterir ve false döner.</summary>
-    protected bool Dene(Action<IVeriOturumu> adim)
+    /// <summary>
+    /// İşi yeni bir oturumda çalıştırır. Hata olursa mesaj gösterir ve false döner.
+    /// kuralHatasi verilirse iş kuralı mesajı pencere yerine oraya gönderilir.
+    /// </summary>
+    protected bool Dene(Action<IVeriOturumu> adim, Action<string>? kuralHatasi = null)
     {
         try
         {
@@ -31,7 +37,7 @@ public abstract class TemelForm : XtraForm
         }
         catch (LunaparkException hata) // İş kuralı hatası: mesajı kullanıcıya uygundur.
         {
-            Uyar(hata.Message);
+            (kuralHatasi ?? Uyar)(hata.Message);
         }
         catch (Exception hata) // Beklenmeyen hata
         {
@@ -47,4 +53,42 @@ public abstract class TemelForm : XtraForm
     protected bool Onayla(string soru)
         => XtraMessageBox.Show(this, soru, "Onay", MessageBoxButtons.YesNo, MessageBoxIcon.Question)
            == DialogResult.Yes;
+
+    // ---------- Ekranlarda ortak kullanılan parçalar ----------
+
+    /// <summary>Salt okunur liste görünümü.</summary>
+    protected static GridView ListeGorunumu(GridControl grid)
+    {
+        var gorunum = new GridView(grid);
+        grid.MainView = gorunum;
+        gorunum.OptionsBehavior.Editable = false;
+        gorunum.OptionsView.ShowGroupPanel = false;
+        gorunum.OptionsView.EnableAppearanceEvenRow = true;
+        return gorunum;
+    }
+
+    protected static void SutunEkle(GridView gorunum, string alan, string baslik, int genislik,
+        FormatType bicimTuru = FormatType.None, string bicim = "")
+    {
+        var sutun = gorunum.Columns.AddVisible(alan, baslik);
+        sutun.Width = genislik;
+        sutun.DisplayFormat.FormatType = bicimTuru;
+        sutun.DisplayFormat.FormatString = bicim;
+    }
+
+    protected static LabelControl Etiket(string ad, float boyut, FontStyle stil = FontStyle.Regular)
+    {
+        var etiket = new LabelControl { Name = ad };
+        etiket.Appearance.Font = new Font("Segoe UI", boyut, stil);
+        return etiket;
+    }
+
+    protected static SimpleButton Dugme(string ad, string metin, Action tiklaninca, int genislik)
+    {
+        var dugme = new SimpleButton { Name = ad, Text = metin, Width = genislik, Height = 38 };
+        dugme.Click += (_, _) => tiklaninca();
+        return dugme;
+    }
+
+    protected static FlowLayoutPanel Satir() => new() { AutoSize = true, WrapContents = false, Margin = new Padding(0) };
 }
