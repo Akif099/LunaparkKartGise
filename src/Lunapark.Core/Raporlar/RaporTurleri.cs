@@ -12,7 +12,8 @@ public class GunlukCiroRaporu : Rapor
     protected override DataTable Doldur(IVeriOturumu veri, DateTime baslangic, DateTime bitis)
     {
         DataTable tablo = Tablo(("Gün", typeof(DateTime)), ("Nakit Yükleme (TL)", typeof(decimal)),
-            ("Banka Yükleme (TL)", typeof(decimal)), ("Para İadesi (TL)", typeof(decimal)),
+            ("Banka Yükleme (TL)", typeof(decimal)), ("Toplam Yükleme (TL)", typeof(decimal)),
+            ("Para İadesi (TL)", typeof(decimal)),
             ("Net Depozito (TL)", typeof(decimal)), ("Harcama (TL)", typeof(decimal)));
 
         var gunler = veri.Islemler.Listele(i => i.Tarih >= baslangic && i.Tarih < bitis)
@@ -22,6 +23,7 @@ public class GunlukCiroRaporu : Rapor
             tablo.Rows.Add(gun.Key,
                 Topla(gun.Where(i => i.OdemeTuru == OdemeTuru.Nakit), IslemTuru.Yukleme),
                 Topla(gun.Where(i => i.OdemeTuru == OdemeTuru.BankaKarti), IslemTuru.Yukleme),
+                Topla(gun, IslemTuru.Yukleme),
                 Topla(gun, IslemTuru.BakiyeIadesi),
                 Topla(gun, IslemTuru.Depozito) - Topla(gun, IslemTuru.DepozitoIadesi), // Ciro değildir, geri verilir.
                 Topla(gun, IslemTuru.Harcama));

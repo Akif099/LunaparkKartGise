@@ -25,7 +25,7 @@ public class RaporTestleri : IDisposable
         _t.Yap(o => new KartServisi(o).KalanParayiIadeEt(no, "Şehir dışından", "mudur", TestVeritabani.Sifre, _t.VardiyaId));
 
         DataRow gun = Assert.Single(Al(new GunlukCiroRaporu()).Rows.Cast<DataRow>());
-        Assert.Equal(new object[] { DateTime.Today, 250m, 50m, 100m, 20m, 200m }, gun.ItemArray);
+        Assert.Equal(new object[] { DateTime.Today, 250m, 50m, 300m, 100m, 20m, 200m }, gun.ItemArray);
 
         DataTable gelir = Al(new OyuncakGelirRaporu());
         Assert.Equal(new object[] { "Dönme Dolap", 2, 200m }, gelir.Rows[0].ItemArray);
