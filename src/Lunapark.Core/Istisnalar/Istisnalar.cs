@@ -9,6 +9,9 @@ namespace Lunapark.Core.Istisnalar;
 public abstract class LunaparkException : Exception
 {
     protected LunaparkException(string mesaj) : base(mesaj) { }
+
+    /// <summary>El terminalinde büyük harflerle görünen kısa sebep.</summary>
+    public virtual string Baslik => "İŞLEM YAPILAMADI";
 }
 
 public class GecersizIslemException : LunaparkException
@@ -19,6 +22,13 @@ public class GecersizIslemException : LunaparkException
 public class KayitBulunamadiException : LunaparkException
 {
     public KayitBulunamadiException(string mesaj) : base(mesaj) { }
+}
+
+public class KartTaninmadiException : KayitBulunamadiException
+{
+    public KartTaninmadiException(string kartNo) : base($"{kartNo} numaralı kart sistemde yok.") { }
+
+    public override string Baslik => "KART TANINMADI";
 }
 
 public class YetersizBakiyeException : LunaparkException
@@ -32,12 +42,16 @@ public class YetersizBakiyeException : LunaparkException
 
     public decimal Bakiye { get; }
     public decimal Gereken { get; }
+    public override string Baslik => "YETERSİZ BAKİYE";
 }
 
 public class KartKullanilamazException : LunaparkException
 {
     public KartKullanilamazException(string kartNo, KartDurumu durum)
-        : base($"{kartNo} numaralı kart kullanılamaz (durum: {durum.Metin()}).") { }
+        : base($"{kartNo} numaralı kart kullanılamaz (durum: {durum.Metin()}).") => Durum = durum;
+
+    public KartDurumu Durum { get; }
+    public override string Baslik => Durum == KartDurumu.Kayip ? "KAYIP KART" : "KART VERİLMEMİŞ";
 }
 
 public class KilitliException : LunaparkException

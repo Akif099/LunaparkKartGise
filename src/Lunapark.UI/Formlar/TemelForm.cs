@@ -25,9 +25,9 @@ public abstract class TemelForm : XtraForm
 
     /// <summary>
     /// İşi yeni bir oturumda çalıştırır. Hata olursa mesaj gösterir ve false döner.
-    /// kuralHatasi verilirse iş kuralı mesajı pencere yerine oraya gönderilir.
+    /// kuralHatasi verilirse iş kuralı hatası pencere yerine oraya gönderilir.
     /// </summary>
-    protected bool Dene(Action<IVeriOturumu> adim, Action<string>? kuralHatasi = null)
+    protected bool Dene(Action<IVeriOturumu> adim, Action<LunaparkException>? kuralHatasi = null)
     {
         try
         {
@@ -37,7 +37,8 @@ public abstract class TemelForm : XtraForm
         }
         catch (LunaparkException hata) // İş kuralı hatası: mesajı kullanıcıya uygundur.
         {
-            (kuralHatasi ?? Uyar)(hata.Message);
+            if (kuralHatasi is null) Uyar(hata.Message);
+            else kuralHatasi(hata);
         }
         catch (Exception hata) // Beklenmeyen hata
         {

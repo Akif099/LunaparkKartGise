@@ -41,7 +41,7 @@ public class KartServisi
     {
         string aranan = kartNo.Trim();
         return _veri.Kartlar.Bul(k => k.KartNo == aranan)
-            ?? throw new KayitBulunamadiException("Kart tanınmadı.");
+            ?? throw new KartTaninmadiException(aranan);
     }
 
     /// <summary>Boştaki kartı verir: alınan paranın 20 TL'si depozito olur, kalanı yüklenir.</summary>

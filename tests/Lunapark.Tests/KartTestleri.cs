@@ -13,9 +13,9 @@ public class KartTestleri : IDisposable
     [Fact]
     public void Taninmayan_karta_hicbir_sey_yapilmaz()
     {
-        Assert.Throws<KayitBulunamadiException>(() => _t.Yap(o => new KartServisi(o).MusteriyeVer("9999", 200, OdemeTuru.Nakit, _t.VardiyaId)));
-        Assert.Throws<KayitBulunamadiException>(() => _t.Yap(o => new KartServisi(o).Yukle("9999", 200, OdemeTuru.Nakit, _t.VardiyaId)));
-        Assert.Throws<KayitBulunamadiException>(() => _t.Yap(o => new KartServisi(o).OyuncagaBin("9999", _t.OyuncakId)));
+        Assert.Throws<KartTaninmadiException>(() => _t.Yap(o => new KartServisi(o).MusteriyeVer("9999", 200, OdemeTuru.Nakit, _t.VardiyaId)));
+        Assert.Throws<KartTaninmadiException>(() => _t.Yap(o => new KartServisi(o).Yukle("9999", 200, OdemeTuru.Nakit, _t.VardiyaId)));
+        Assert.Throws<KartTaninmadiException>(() => _t.Yap(o => new KartServisi(o).OyuncagaBin("9999", _t.OyuncakId)));
         Assert.Empty(_t.Calistir(o => o.Islemler.Listele()));
     }
 
@@ -90,7 +90,8 @@ public class KartTestleri : IDisposable
         Islem islem = _t.Calistir(o => new KartServisi(o).OyuncagaBin(no, _t.OyuncakId));
         Assert.Equal((100m, 50m), (islem.Tutar, islem.SonrakiBakiye));
 
-        Assert.Throws<YetersizBakiyeException>(() => _t.Yap(o => new KartServisi(o).OyuncagaBin(no, _t.OyuncakId)));
+        var hata = Assert.Throws<YetersizBakiyeException>(() => _t.Yap(o => new KartServisi(o).OyuncagaBin(no, _t.OyuncakId)));
+        Assert.Equal((50m, 100m), (hata.Bakiye, hata.Gereken));
         Assert.Equal(50m, _t.Bakiye(no));
     }
 

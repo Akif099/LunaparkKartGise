@@ -4,6 +4,7 @@ using DevExpress.XtraEditors;
 using DevExpress.XtraEditors.Controls;
 using DevExpress.XtraGrid;
 using DevExpress.XtraGrid.Views.Grid;
+using Lunapark.Core.Istisnalar;
 using Lunapark.Core.Servisler;
 using Lunapark.Core.Varliklar;
 using Lunapark.Data;
@@ -21,7 +22,7 @@ public class TerminalFormu : TemelForm
         public override string ToString() => Ad;
     }
 
-    /// <summary>Geçmiş listesindeki bir okutma. Geçemeyen kartta tutarlar boştur.</summary>
+    /// <summary>Geçmiş listesindeki bir okutma. Para düşmediyse Dusen boştur.</summary>
     private record OkutmaSatiri(DateTime Saat, string KartNo, string Sonuc, decimal? Dusen, decimal? Kalan, bool Gecti);
 
     private static readonly TimeSpan SonucSuresi = TimeSpan.FromSeconds(8);
@@ -135,10 +136,13 @@ public class TerminalFormu : TemelForm
             Islem islem = new KartServisi(o).OyuncagaBin(kartNo, _oyuncakId!.Value);
             SonucGoster("GEÇ", $"{islem.Tutar:N2} TL düştü\nKalan: {islem.SonrakiBakiye:N2} TL", Renkler.Yesil);
             GecmiseEkle(new OkutmaSatiri(DateTime.Now, kartNo, "GEÇTİ", islem.Tutar, islem.SonrakiBakiye, true));
-        }, kuralHatasi: mesaj =>
+        }, kuralHatasi: hata =>
         {
-            SonucGoster("GEÇEMEZ", mesaj, Renkler.Kirmizi);
-            GecmiseEkle(new OkutmaSatiri(DateTime.Now, kartNo, "GEÇEMEZ", null, null, false));
+            var yetersiz = hata as YetersizBakiyeException;
+            string ayrinti = yetersiz is null ? hata.Message
+                : $"Bakiye: {yetersiz.Bakiye:N2} TL\nGereken: {yetersiz.Gereken:N2} TL";
+            SonucGoster(hata.Baslik, ayrinti, Renkler.Kirmizi);
+            GecmiseEkle(new OkutmaSatiri(DateTime.Now, kartNo, hata.Baslik, null, yetersiz?.Bakiye, false));
         });
     }
 
@@ -221,10 +225,10 @@ public class TerminalFormu : TemelForm
         gorunum.ViewCaption = "Okutma geçmişi";
         gorunum.Appearance.Empty.BackColor = Renkler.Koyu;
         SutunEkle(gorunum, nameof(OkutmaSatiri.Saat), "Saat", 62, FormatType.DateTime, "HH:mm:ss");
-        SutunEkle(gorunum, nameof(OkutmaSatiri.KartNo), "Kart", 56);
-        SutunEkle(gorunum, nameof(OkutmaSatiri.Sonuc), "Sonuç", 76);
-        SutunEkle(gorunum, nameof(OkutmaSatiri.Dusen), "Düşen", 72, FormatType.Numeric, "n2");
-        SutunEkle(gorunum, nameof(OkutmaSatiri.Kalan), "Kalan", 76, FormatType.Numeric, "n2");
+        SutunEkle(gorunum, nameof(OkutmaSatiri.KartNo), "Kart", 46);
+        SutunEkle(gorunum, nameof(OkutmaSatiri.Sonuc), "Sonuç", 118);
+        SutunEkle(gorunum, nameof(OkutmaSatiri.Dusen), "Düşen", 56, FormatType.Numeric, "n2");
+        SutunEkle(gorunum, nameof(OkutmaSatiri.Kalan), "Kalan", 64, FormatType.Numeric, "n2");
         gorunum.RowStyle += (_, e) =>
         {
             if (gorunum.GetRow(e.RowHandle) is not OkutmaSatiri satir) return;
