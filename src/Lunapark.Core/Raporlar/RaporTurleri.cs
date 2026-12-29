@@ -8,6 +8,7 @@ namespace Lunapark.Core.Raporlar;
 public class GunlukCiroRaporu : Rapor
 {
     public override string Ad => "Günlük Özet";
+    public override Rapor? Dokum => new TumIslemlerRaporu();
 
     protected override DataTable Doldur(IVeriOturumu veri, DateTime baslangic, DateTime bitis)
     {

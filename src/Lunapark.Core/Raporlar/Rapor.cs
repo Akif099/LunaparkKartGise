@@ -13,6 +13,9 @@ public abstract class Rapor
 {
     public abstract string Ad { get; }
 
+    /// <summary>İstenirse raporun altına eklenebilen ayrıntılı liste.</summary>
+    public virtual Rapor? Dokum => null;
+
     public DataTable Olustur(IVeriOturumu veri, DateTime ilkGun, DateTime sonGun)
     {
         if (ilkGun.Date > sonGun.Date)

@@ -26,8 +26,13 @@ public class RaporFormu : TemelForm
     private readonly DateEdit _sonGun = new() { Name = "datSonGun", Width = 125 };
     private readonly GridControl _grid = new() { Name = "grdRapor", Dock = DockStyle.Fill };
     private readonly GridView _gorunum;
+    private readonly GridControl _grdDokum = new() { Name = "grdDokum", Dock = DockStyle.Fill };
+    private readonly GridView _dokumGorunumu;
+    private readonly CheckEdit _chkDokum = new() { Name = "chkDokum", Text = "Tüm işlemleri de tek tek ekle", Width = 280 };
+    private readonly FlowLayoutPanel _dokumSatiri = Satir();
+    private readonly SplitContainerControl _bolme = new() { Dock = DockStyle.Fill, Horizontal = false, SplitterPosition = 170 };
     private readonly SimpleButton _btnPdf;
-    private string _raporAdi = "", _altBaslik = "";
+    private string _raporAdi = "", _dokumAdi = "", _altBaslik = "";
 
     public RaporFormu(Veritabani veritabani) : base(veritabani, "Raporlar")
     {
@@ -57,14 +62,31 @@ public class RaporFormu : TemelForm
             Dugme("btnGoster", "Göster", Goster, 90), _btnPdf,
         });
 
-        _gorunum = ListeGorunumu(_grid);
-        _gorunum.OptionsView.ShowFooter = true;
-        _gorunum.OptionsPrint.AutoWidth = true;
+        _gorunum = RaporGorunumu(_grid);
+        _dokumGorunumu = RaporGorunumu(_grdDokum);
 
-        Controls.Add(_grid);
+        _dokumSatiri.Dock = DockStyle.Top;
+        _dokumSatiri.Padding = new Padding(12, 0, 12, 8);
+        _dokumSatiri.Controls.Add(_chkDokum);
+        var dokumGrubu = new GroupControl { Text = "Tüm işlemler", Dock = DockStyle.Fill };
+        dokumGrubu.Controls.Add(_grdDokum);
+        _bolme.Panel1.Controls.Add(_grid);
+        _bolme.Panel2.Controls.Add(dokumGrubu);
+
+        Controls.Add(_bolme);
+        Controls.Add(_dokumSatiri);
         Controls.Add(ust);
+        _chkDokum.CheckedChanged += (_, _) => Goster();
         _cmbRapor.SelectedIndexChanged += (_, _) => Goster();
         Goster();
+    }
+
+    private static GridView RaporGorunumu(GridControl grid)
+    {
+        GridView gorunum = ListeGorunumu(grid);
+        gorunum.OptionsView.ShowFooter = true;
+        gorunum.OptionsPrint.AutoWidth = true;
+        return gorunum;
     }
 
     private static LabelControl TarihEtiketi(string ad, string metin)
@@ -91,18 +113,32 @@ public class RaporFormu : TemelForm
     private void Goster()
     {
         var rapor = (Rapor)_cmbRapor.SelectedItem;
-        DataTable? tablo = null;
-        if (!Dene(o => tablo = rapor.Olustur(o, _ilkGun.DateTime, _sonGun.DateTime))) return;
+        Rapor? dokum = _chkDokum.Checked ? rapor.Dokum : null;
+        DataTable? tablo = null, dokumTablosu = null;
+        if (!Dene(o =>
+            {
+                tablo = rapor.Olustur(o, _ilkGun.DateTime, _sonGun.DateTime);
+                dokumTablosu = dokum?.Olustur(o, _ilkGun.DateTime, _sonGun.DateTime);
+            })) return;
 
         _raporAdi = rapor.Ad;
+        _dokumAdi = dokum?.Ad ?? "";
         _altBaslik = $"{_ilkGun.DateTime:dd.MM.yyyy} - {_sonGun.DateTime:dd.MM.yyyy} arası. Oluşturma: {DateTime.Now:dd.MM.yyyy HH:mm}";
-        _gorunum.Columns.Clear();
-        _grid.DataSource = tablo;
-        _gorunum.PopulateColumns();
-        foreach (GridColumn sutun in _gorunum.Columns)
-            SutunBicimle(sutun, toplamVar: !tablo!.Columns[sutun.FieldName]!.ExtendedProperties.ContainsKey(Rapor.Toplanmaz));
-        _gorunum.BestFitColumns();
+        _dokumSatiri.Visible = rapor.Dokum is not null;
+        _bolme.PanelVisibility = dokum is null ? SplitPanelVisibility.Panel1 : SplitPanelVisibility.Both;
+        TabloyuGoster(_gorunum, tablo!);
+        if (dokumTablosu is not null) TabloyuGoster(_dokumGorunumu, dokumTablosu);
         _btnPdf.Enabled = tablo!.Rows.Count > 0;
+    }
+
+    private static void TabloyuGoster(GridView gorunum, DataTable tablo)
+    {
+        gorunum.Columns.Clear();
+        gorunum.GridControl.DataSource = tablo;
+        gorunum.PopulateColumns();
+        foreach (GridColumn sutun in gorunum.Columns)
+            SutunBicimle(sutun, toplamVar: !tablo.Columns[sutun.FieldName]!.ExtendedProperties.ContainsKey(Rapor.Toplanmaz));
+        gorunum.BestFitColumns();
     }
 
     private static void SutunBicimle(GridColumn sutun, bool toplamVar)
@@ -147,5 +183,10 @@ public class RaporFormu : TemelForm
             Dene(_ => Process.Start(new ProcessStartInfo(pencere.FileName) { UseShellExecute = true }));
     }
 
-    public void PdfeYaz(string dosyaYolu) => PdfYazici.Kaydet(_grid, _raporAdi, _altBaslik, dosyaYolu);
+    public void PdfeYaz(string dosyaYolu)
+    {
+        var tablolar = new List<(string, GridControl)> { (_raporAdi, _grid) };
+        if (_bolme.PanelVisibility == SplitPanelVisibility.Both) tablolar.Add((_dokumAdi, _grdDokum));
+        PdfYazici.Kaydet(dosyaYolu, _altBaslik, tablolar.ToArray());
+    }
 }
