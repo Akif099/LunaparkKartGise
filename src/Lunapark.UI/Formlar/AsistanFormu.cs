@@ -69,6 +69,7 @@ public class AsistanFormu : TemelForm
         Controls.Add(orta);
         Controls.Add(_hazirlar);
         Controls.Add(alt);
+        Shown += (_, _) => _soru.Focus();
         FormClosed += (_, _) => _iptal.Cancel();
     }
 
