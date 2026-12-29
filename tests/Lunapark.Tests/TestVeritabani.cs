@@ -53,6 +53,18 @@ public sealed class TestVeritabani : IDisposable
 
     public decimal Bakiye(string no) => Calistir(o => new KartServisi(o).Getir(no).Bakiye);
 
+    /// <summary>Bugün yapılan işlemleri dün yapılmış gibi gösterir.</summary>
+    public void IslemleriDuneAl()
+    {
+        using var baglanti = new SqliteConnection($"Data Source={_yol}");
+        baglanti.Open();
+        using SqliteCommand komut = baglanti.CreateCommand();
+        komut.CommandText = "UPDATE Islemler SET Tarih = replace(Tarih, $bugun, $dun)";
+        komut.Parameters.AddWithValue("$bugun", DateTime.Today.ToString("yyyy-MM-dd"));
+        komut.Parameters.AddWithValue("$dun", DateTime.Today.AddDays(-1).ToString("yyyy-MM-dd"));
+        komut.ExecuteNonQuery();
+    }
+
     public void Dispose()
     {
         SqliteConnection.ClearAllPools();

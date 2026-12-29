@@ -107,7 +107,21 @@ public class GiseTestleri : IDisposable
         AkisSatiri son = d.Akis[0];
         Assert.Equal(("Dönme Dolap", no, -100m, 130m), (son.Yer, son.KartNo, son.Tutar, son.Kalan));
         Assert.Equal(("Gişe 1", "Test Görevlisi", 50m), (d.Akis[1].Yer, d.Akis[1].Kisi, d.Akis[1].Tutar));
-        Assert.Equal(new[] { ("Gişe 1", 230m), ("Dönme Dolap", 100m) }, d.Noktalar.Select(n => (n.Ad, n.BugunkuTutar)));
+        Assert.Equal(new[] { ("Gişe 1", 230m), ("Dönme Dolap", 100m) }, d.Noktalar.Select(n => (n.Ad, n.GunlukTutar)));
+    }
+
+    [Fact]
+    public void Izleme_ekrani_secilen_gunun_islemlerini_tek_tek_gosterir()
+    {
+        _t.KartVer(100, no: "1001");
+        _t.IslemleriDuneAl();
+        _t.KartVer(300, no: "1002");
+
+        IzlemeDurumu dun = _t.Calistir(o => new IzlemeServisi(o).Gun(DateTime.Today.AddDays(-1)));
+        IzlemeDurumu bugun = _t.Calistir(o => new IzlemeServisi(o).Bugun());
+        Assert.Equal(new[] { "1001", "1001" }, dun.Akis.Select(a => a.KartNo));
+        Assert.Equal(new[] { "1002", "1002" }, bugun.Akis.Select(a => a.KartNo));
+        Assert.Equal((100m, 300m), (dun.Ozet.NakitYukleme, bugun.Ozet.NakitYukleme));
     }
 
     [Fact]

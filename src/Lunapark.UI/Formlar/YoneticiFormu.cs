@@ -22,6 +22,7 @@ public class YoneticiFormu : TemelForm
     private readonly Veritabani _veritabani;
     private readonly Personel _yonetici;
     private IzlemeDurumu? _durum;
+    private DateTime? _gecmisGun; // Boşsa bugün canlı izleniyordur; gece yarısı kendiliğinden yeni güne geçer.
 
     private readonly LabelControl _lblNakit = RenkliEtiket("lblNakit", 20F, Color.White);
     private readonly LabelControl _lblBanka = RenkliEtiket("lblBanka", 20F, Color.White);
@@ -30,8 +31,11 @@ public class YoneticiFormu : TemelForm
     private readonly LabelControl _lblYenileme = Etiket("lblYenileme", 9F);
     private readonly GridControl _grdNoktalar = new() { Name = "grdNoktalar", Dock = DockStyle.Fill };
     private readonly GridControl _grdAkis = new() { Name = "grdAkis", Dock = DockStyle.Fill };
-    private readonly ComboBoxEdit _cmbYer = new() { Name = "cmbYer", Width = 180 };
-    private readonly TextEdit _txtKart = new() { Name = "txtKart", Width = 130 };
+    private readonly ComboBoxEdit _cmbYer = new() { Name = "cmbYer", Width = 140 };
+    private readonly TextEdit _txtKart = new() { Name = "txtKart", Width = 80 };
+    private readonly DateEdit _datGun = new() { Name = "datGun", Width = 115 };
+    private readonly GroupControl _grpAkis = new() { Name = "grpAkis", Dock = DockStyle.Fill };
+    private readonly LabelControl _lblNakitBaslik = KutuBasligi(), _lblBankaBaslik = KutuBasligi(), _lblHarcamaBaslik = KutuBasligi(), _lblKartBaslik = KutuBasligi();
 
     public YoneticiFormu(Veritabani veritabani, Personel yonetici) : base(veritabani, "Lunapark - Yönetici")
     {
@@ -47,26 +51,44 @@ public class YoneticiFormu : TemelForm
         Controls.Add(OzetPaneli());
         Controls.Add(UstPanel());
 
-        Dene(o => Goster(new IzlemeServisi(o).Bugun()));
+        Dene(o => Goster(new IzlemeServisi(o).Gun(SeciliGun)));
         Tekrarla(Yenile);
     }
 
     // ---------- Canlı izleme ----------
 
+    private DateTime SeciliGun => _gecmisGun ?? DateTime.Today;
+
+    private void GunSec()
+    {
+        _gecmisGun = _datGun.DateTime.Date == DateTime.Today ? null : _datGun.DateTime.Date;
+        Yenile();
+    }
+
     private void Yenile()
     {
         IzlemeDurumu? yeni = null;
-        if (SessizDene(o => yeni = new IzlemeServisi(o).Bugun())) Goster(yeni!);
+        if (SessizDene(o => yeni = new IzlemeServisi(o).Gun(SeciliGun))) Goster(yeni!);
         else _lblYenileme.Text = "Veritabanına ulaşılamadı, yeniden deneniyor...";
     }
 
     private void Goster(IzlemeDurumu yeni)
     {
+        bool canli = _gecmisGun is null;
+        if (_datGun.DateTime.Date != SeciliGun) _datGun.DateTime = SeciliGun;
+        string gun = canli ? "Bugün" : $"{SeciliGun:dd.MM.yyyy}";
+        _lblNakitBaslik.Text = $"{gun} nakit yükleme";
+        _lblBankaBaslik.Text = $"{gun} banka kartı yükleme";
+        _lblHarcamaBaslik.Text = $"{gun} oyuncaklarda harcanan";
+        _lblKartBaslik.Text = "Şu an müşterideki kart";
+        _grpAkis.Text = canli ? "Bugünkü işlemler (canlı)" : $"{gun} gününün işlemleri";
+        ((GridView)_grdNoktalar.MainView).Columns[nameof(NoktaSatiri.Bugun)].Caption = canli ? "Bugün (TL)" : $"{SeciliGun:dd.MM} (TL)";
+
         _lblNakit.Text = $"{yeni.Ozet.NakitYukleme:N2} TL";
         _lblBanka.Text = $"{yeni.Ozet.BankaYukleme:N2} TL";
         _lblHarcama.Text = $"{yeni.Ozet.Harcama:N2} TL";
         _lblKart.Text = $"{yeni.Ozet.MusteridekiKart}";
-        _lblYenileme.Text = $"Son yenileme: {DateTime.Now:HH:mm:ss}";
+        _lblYenileme.Text = $"{DateTime.Now:HH:mm:ss}";
 
         // Tablolar yalnızca bir şey değiştiyse yenilenir; böylece seçim ve kaydırma bozulmaz.
         bool noktalarDegisti = _durum is null || !_durum.Noktalar.SequenceEqual(yeni.Noktalar);
@@ -81,7 +103,7 @@ public class YoneticiFormu : TemelForm
         var gorunum = (GridView)_grdNoktalar.MainView;
         int secili = gorunum.FocusedRowHandle;
         _grdNoktalar.DataSource = _durum!.Noktalar.Select(n => new NoktaSatiri(
-            n, n.Ad, n.Gorevli, n.BugunkuTutar, n.Durum, n.Kilitli ? "Kilidi Aç" : "Kilitle")).ToList();
+            n, n.Ad, n.Gorevli, n.GunlukTutar, n.Durum, n.Kilitli ? "Kilidi Aç" : "Kilitle")).ToList();
         gorunum.FocusedRowHandle = secili;
 
         string yer = _cmbYer.Text;
@@ -171,21 +193,21 @@ public class YoneticiFormu : TemelForm
         var panel = new TableLayoutPanel { Dock = DockStyle.Top, Height = 112, ColumnCount = 4, Padding = new Padding(8) };
         panel.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         for (int i = 0; i < 4; i++) panel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25));
-        panel.Controls.Add(Kutu("Bugün nakit yükleme", _lblNakit, Renkler.Yesil));
-        panel.Controls.Add(Kutu("Bugün banka kartı yükleme", _lblBanka, Renkler.Mor));
-        panel.Controls.Add(Kutu("Bugün oyuncaklarda harcanan", _lblHarcama, Renkler.Turuncu));
-        panel.Controls.Add(Kutu("Müşterideki kart", _lblKart, Renkler.Gri));
+        panel.Controls.Add(Kutu(_lblNakitBaslik, _lblNakit, Renkler.Yesil));
+        panel.Controls.Add(Kutu(_lblBankaBaslik, _lblBanka, Renkler.Mor));
+        panel.Controls.Add(Kutu(_lblHarcamaBaslik, _lblHarcama, Renkler.Turuncu));
+        panel.Controls.Add(Kutu(_lblKartBaslik, _lblKart, Renkler.Gri));
         return panel;
     }
 
-    private static Control Kutu(string baslik, LabelControl deger, Color renk)
+    private static LabelControl KutuBasligi() => RenkliEtiket("", 10F, Color.White, FontStyle.Regular);
+
+    private static Control Kutu(LabelControl baslik, LabelControl deger, Color renk)
     {
         var kutu = new Panel { Dock = DockStyle.Fill, BackColor = renk, Margin = new Padding(6) };
-        LabelControl etiket = RenkliEtiket("", 10F, Color.White, FontStyle.Regular);
-        etiket.Text = baslik;
-        etiket.Location = new Point(16, 10);
+        baslik.Location = new Point(16, 10);
         deger.Location = new Point(14, 34);
-        kutu.Controls.Add(etiket);
+        kutu.Controls.Add(baslik);
         kutu.Controls.Add(deger);
         return kutu;
     }
@@ -249,17 +271,24 @@ public class YoneticiFormu : TemelForm
         _cmbYer.Properties.TextEditStyle = TextEditStyles.DisableTextEditor;
         _txtKart.Properties.NullValuePrompt = "Kart no";
         _cmbYer.SelectedIndexChanged += (_, _) => AkisiGoster();
+        _datGun.Properties.AllowNullInput = DefaultBoolean.False;
+        _datGun.DateTime = DateTime.Today;
+        _datGun.EditValueChanged += (_, _) => GunSec();
         _txtKart.EditValueChanged += (_, _) => AkisiGoster();
         FlowLayoutPanel ust = Satir();
         ust.Dock = DockStyle.Top;
         ust.Padding = new Padding(8, 4, 8, 4);
-        _cmbYer.Margin = _txtKart.Margin = new Padding(3, 8, 8, 8);
+        _cmbYer.Margin = _txtKart.Margin = _datGun.Margin = new Padding(3, 8, 8, 8);
         _lblYenileme.Margin = new Padding(12, 14, 3, 3);
-        ust.Controls.AddRange(new Control[] { _cmbYer, _txtKart, _lblYenileme });
+        ust.Controls.AddRange(new Control[]
+        {
+            _datGun, Dugme("btnDun", "Dün", () => _datGun.DateTime = DateTime.Today.AddDays(-1), 60),
+            Dugme("btnBugun", "Bugün", () => _datGun.DateTime = DateTime.Today, 70),
+            _cmbYer, _txtKart, _lblYenileme,
+        });
 
-        var grup = new GroupControl { Text = "Bugünkü işlemler (canlı)", Dock = DockStyle.Fill };
-        grup.Controls.Add(_grdAkis);
-        grup.Controls.Add(ust);
-        return grup;
+        _grpAkis.Controls.Add(_grdAkis);
+        _grpAkis.Controls.Add(ust);
+        return _grpAkis;
     }
 }

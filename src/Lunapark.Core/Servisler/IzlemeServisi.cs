@@ -6,7 +6,7 @@ namespace Lunapark.Core.Servisler;
 public record IzlemeOzeti(decimal NakitYukleme, decimal BankaYukleme, decimal Harcama, int MusteridekiKart);
 
 /// <summary>Yönetici ekranındaki tek bir gişe veya oyuncak.</summary>
-public record IzlemeNoktasi(bool GiseMi, int Id, string Ad, string Gorevli, decimal BugunkuTutar, bool Kilitli, string Durum);
+public record IzlemeNoktasi(bool GiseMi, int Id, string Ad, string Gorevli, decimal GunlukTutar, bool Kilitli, string Durum);
 
 /// <summary>Canlı akıştaki bir satır.</summary>
 public record AkisSatiri(int Id, DateTime Tarih, string Yer, string Kisi, string KartNo, string Islem,
@@ -14,17 +14,20 @@ public record AkisSatiri(int Id, DateTime Tarih, string Yer, string Kisi, string
 
 public record IzlemeDurumu(IzlemeOzeti Ozet, List<IzlemeNoktasi> Noktalar, List<AkisSatiri> Akis);
 
-/// <summary>Yöneticinin canlı izleme ekranı için bugünün durumunu hazırlar.</summary>
+/// <summary>Yöneticinin canlı izleme ekranı için bir günün durumunu hazırlar.</summary>
 public class IzlemeServisi
 {
     private readonly IVeriOturumu _veri;
 
     public IzlemeServisi(IVeriOturumu veri) => _veri = veri;
 
-    public IzlemeDurumu Bugun()
+    public IzlemeDurumu Bugun() => Gun(DateTime.Today);
+
+    /// <summary>Tutarlar ve işlemler seçilen günündür; kilit, vardiya ve kart sayısı şu anki durumdur.</summary>
+    public IzlemeDurumu Gun(DateTime gun)
     {
-        DateTime bugun = DateTime.Today;
-        List<Islem> islemler = _veri.Islemler.Listele(i => i.Tarih >= bugun,
+        DateTime baslangic = gun.Date, bitis = baslangic.AddDays(1);
+        List<Islem> islemler = _veri.Islemler.Listele(i => i.Tarih >= baslangic && i.Tarih < bitis,
             nameof(Islem.Kart), nameof(Islem.Oyuncak), "Vardiya.Gise", "Vardiya.Personel");
         List<Vardiya> aciklar = _veri.Vardiyalar.Listele(v => v.KapanisZamani == null, nameof(Vardiya.Personel));
 
