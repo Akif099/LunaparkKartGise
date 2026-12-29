@@ -22,7 +22,14 @@ public class IlkKurulumFormu : DiyalogFormu
         {
             Name = "chkOrnek", Text = "2 gişe, 4 oyuncak, 20 kart ekle", Checked = true,
         });
+        Tekrarla(BaskaYerdeYapildiysaKapat);
     }
+
+    /// <summary>Kurulum bu sırada başka bir pencerede yapıldıysa giriş ekranına geçer.</summary>
+    private void BaskaYerdeYapildiysaKapat() => SessizDene(o =>
+    {
+        if (!new PersonelServisi(o).IlkKurulumGerekliMi()) DialogResult = DialogResult.OK;
+    });
 
     protected override bool Tamamla()
     {
@@ -33,6 +40,7 @@ public class IlkKurulumFormu : DiyalogFormu
         }
         return Dene(o =>
         {
+            if (!new PersonelServisi(o).IlkKurulumGerekliMi()) return; // Başka pencerede yapılmış.
             new PersonelServisi(o).Ekle(_adSoyad.Text, _kullaniciAdi.Text, _sifre.Text, PersonelRolu.Yonetici);
             if (_ornek.Checked) OrnekVeri.Ekle(o);
         });
