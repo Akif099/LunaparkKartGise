@@ -42,6 +42,9 @@ public class Islem : TemelVarlik
     public Personel? Onaylayan { get; internal init; }
     public string? Aciklama { get; internal init; }
 
+    /// <summary>İşlemin yapıldığı gişe veya oyuncak.</summary>
+    public string Yer => Vardiya?.Gise.Ad ?? Oyuncak?.Ad ?? "";
+
     /// <summary>Müşteriden alınan para artı, harcanan veya geri verilen eksi.</summary>
     public decimal IsaretliTutar => Tur is IslemTuru.Depozito or IslemTuru.Yukleme ? Tutar : -Tutar;
 }

@@ -57,6 +57,16 @@ public class KartTestleri : IDisposable
     }
 
     [Fact]
+    public void Gecmiste_islemin_yapildigi_gise_veya_oyuncak_gorunur()
+    {
+        string no = _t.KartVer(100);
+        _t.Yap(o => new KartServisi(o).OyuncagaBin(no, _t.OyuncakId));
+
+        List<Islem> gecmis = _t.Calistir(o => { var s = new KartServisi(o); return s.Gecmis(s.Getir(no)); });
+        Assert.Equal(new[] { "Dönme Dolap", "Gişe 1", "Gişe 1" }, gecmis.Select(i => i.Yer));
+    }
+
+    [Fact]
     public void Kalan_para_ancak_yonetici_onayi_ve_nedenle_verilir()
     {
         string no = _t.KartVer(35);

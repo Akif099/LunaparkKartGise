@@ -52,7 +52,7 @@ public class IzlemeServisi
         }
 
         var akis = islemler.OrderByDescending(i => i.Id).Select(i => new AkisSatiri(
-            i.Id, i.Tarih, i.Vardiya?.Gise.Ad ?? i.Oyuncak?.Ad ?? "", i.Vardiya?.Personel.AdSoyad ?? "El terminali",
+            i.Id, i.Tarih, i.Yer, i.Vardiya?.Personel.AdSoyad ?? "El terminali",
             i.Kart.KartNo, i.OdemeTuru is { } odeme ? $"{i.Tur.Metin()} ({odeme.Metin().ToLower()})" : i.Tur.Metin(),
             i.IsaretliTutar, i.SonrakiBakiye, i.IsaretliTutar > 0)).ToList();
 

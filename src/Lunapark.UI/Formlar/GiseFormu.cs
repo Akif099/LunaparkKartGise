@@ -12,7 +12,7 @@ namespace Lunapark.UI.Formlar;
 /// <summary>Gişe görevlisinin ekranı: kart okutma, kart verme, para yükleme ve kartı geri alma.</summary>
 public class GiseFormu : TemelForm
 {
-    private record IslemSatiri(DateTime Tarih, string Islem, string Oyuncak, decimal Tutar, decimal Kalan);
+    private record IslemSatiri(DateTime Tarih, string Islem, string Yer, decimal Tutar, decimal Kalan);
 
     private const int SolGenislik = 500;
     private static readonly int[] HazirTutarlar = { 50, 100, 200, 500, 1000 };
@@ -223,7 +223,7 @@ public class GiseFormu : TemelForm
 
         // Boştaki kartın önceki müşterisinin geçmişi gösterilmez.
         _grid.DataSource = kart.Durum == KartDurumu.Bosta ? null : gecmis.Select(i => new IslemSatiri(
-            i.Tarih, i.Tur.Metin(), i.Oyuncak?.Ad ?? "", i.IsaretliTutar, i.SonrakiBakiye)).ToList();
+            i.Tarih, i.Tur.Metin(), i.Yer, i.IsaretliTutar, i.SonrakiBakiye)).ToList();
         DugmeleriAyarla();
     }
 
@@ -262,7 +262,7 @@ public class GiseFormu : TemelForm
         GridView gorunum = ListeGorunumu(_grid);
         SutunEkle(gorunum, nameof(IslemSatiri.Tarih), "Saat", 80, FormatType.DateTime, "HH:mm");
         SutunEkle(gorunum, nameof(IslemSatiri.Islem), "İşlem", 140);
-        SutunEkle(gorunum, nameof(IslemSatiri.Oyuncak), "Oyuncak", 140);
+        SutunEkle(gorunum, nameof(IslemSatiri.Yer), "Nereden", 140);
         SutunEkle(gorunum, nameof(IslemSatiri.Tutar), "Tutar (TL)", 100, FormatType.Numeric, "n2");
         SutunEkle(gorunum, nameof(IslemSatiri.Kalan), "Kalan (TL)", 100, FormatType.Numeric, "n2");
 
