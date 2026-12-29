@@ -13,6 +13,8 @@ public class KartYonetimFormu : TemelForm
 {
     private record KartSatiri(string KartNo, string Durum, decimal Bakiye);
 
+    private const int TopluAdet = 20;
+
     private readonly GridControl _grid = new() { Name = "grdKartlar", Dock = DockStyle.Fill };
     private readonly GridView _gorunum;
 
@@ -24,6 +26,7 @@ public class KartYonetimFormu : TemelForm
         dugmeler.Dock = DockStyle.Top;
         dugmeler.Padding = new Padding(12);
         dugmeler.Controls.Add(Dugme("btnTanit", "Yeni Kart Tanıt", Tanit, 150));
+        dugmeler.Controls.Add(Dugme("btnTopluEkle", $"{TopluAdet} Kart Ekle", TopluEkle, 130));
         dugmeler.Controls.Add(Dugme("btnSil", "Sil", Sil, 90));
 
         _gorunum = ListeGorunumu(_grid);
@@ -45,6 +48,17 @@ public class KartYonetimFormu : TemelForm
         if (form.ShowDialog(this) != DialogResult.OK) return;
         Dene(o => new KartServisi(o).Tanit(form.Metin));
         Yenile();
+    }
+
+    /// <summary>Numaraları uygulama verir, sırayla devam eder.</summary>
+    private void TopluEkle()
+    {
+        List<Kart> yeniler = new();
+        if (!Dene(o => yeniler = new KartServisi(o).TopluTanit(TopluAdet))) return;
+        Yenile();
+        _gorunum.FocusedRowHandle = _gorunum.LocateByValue(nameof(KartSatiri.KartNo), yeniler[^1].KartNo);
+        XtraMessageBox.Show(this, $"{yeniler.Count} kart eklendi: {yeniler[0].KartNo} - {yeniler[^1].KartNo}",
+            "Kartlar", MessageBoxButtons.OK, MessageBoxIcon.Information);
     }
 
     private void Sil()

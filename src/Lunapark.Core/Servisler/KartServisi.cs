@@ -26,6 +26,20 @@ public class KartServisi
         return kart;
     }
 
+    /// <summary>1001'den başlayarak kullanılmayan ilk numaralarla istenen sayıda kart ekler.</summary>
+    public List<Kart> TopluTanit(int adet)
+    {
+        if (adet is < 1 or > 500) throw new GecersizIslemException("Bir seferde 1 ile 500 arası kart eklenebilir.");
+
+        HashSet<string> kullanilan = _veri.Kartlar.Listele().Select(k => k.KartNo).ToHashSet();
+        List<Kart> yeniler = Enumerable.Range(1001, kullanilan.Count + adet)
+            .Select(no => no.ToString()).Where(no => !kullanilan.Contains(no))
+            .Take(adet).Select(no => new Kart(no)).ToList();
+        yeniler.ForEach(_veri.Kartlar.Ekle);
+        _veri.Kaydet();
+        return yeniler;
+    }
+
     public void Sil(string kartNo)
     {
         Kart kart = Getir(kartNo);

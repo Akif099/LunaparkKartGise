@@ -67,6 +67,18 @@ public class KartTestleri : IDisposable
     }
 
     [Fact]
+    public void Toplu_eklenen_kartlar_bos_numaralardan_sirayla_devam_eder()
+    {
+        _t.Yap(o => new KartServisi(o).Tanit("1002"));
+        string[] Ekle(int adet) => _t.Calistir(o => new KartServisi(o).TopluTanit(adet).Select(k => k.KartNo).ToArray());
+
+        Assert.Equal(new[] { "1001", "1003", "1004" }, Ekle(3));
+        string[] yirmi = Ekle(20);
+        Assert.Equal((20, "1005", "1024"), (yirmi.Length, yirmi[0], yirmi[^1]));
+        Assert.Throws<GecersizIslemException>(() => Ekle(0));
+    }
+
+    [Fact]
     public void Kalan_para_ancak_yonetici_onayi_ve_nedenle_verilir()
     {
         string no = _t.KartVer(35);

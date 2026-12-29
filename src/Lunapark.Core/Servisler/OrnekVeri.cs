@@ -15,7 +15,6 @@ public static class OrnekVeri
         veri.Oyuncaklar.Ekle(new Oyuncak("Gondol", 120m, 130));
         veri.Oyuncaklar.Ekle(new Oyuncak("Atlıkarınca", 80m));
 
-        for (int no = 1001; no <= 1020; no++) veri.Kartlar.Ekle(new Kart(no.ToString()));
-        veri.Kaydet();
+        new KartServisi(veri).TopluTanit(20); // Diğer örnekleri de kaydeder.
     }
 }
