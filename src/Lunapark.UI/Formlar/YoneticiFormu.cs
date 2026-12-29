@@ -208,9 +208,14 @@ public class YoneticiFormu : TemelForm
             e.Appearance.BackColor = Renkler.AcikKirmizi;
             e.HighPriority = true;
         };
-        gorunum.RowCellClick += (_, e) =>
+        // Basıldığı anda çalışır; böylece fare hafif kaysa veya liste o sırada yenilense de tıklama kaybolmaz.
+        gorunum.MouseDown += (_, e) =>
         {
-            if (e.Column == kilit && gorunum.GetRow(e.RowHandle) is NoktaSatiri satir) KilitDegistir(satir.Nokta);
+            var yer = gorunum.CalcHitInfo(e.Location);
+            if (e.Button != MouseButtons.Left || !yer.InRowCell || yer.Column != kilit) return;
+            if (gorunum.GetRow(yer.RowHandle) is not NoktaSatiri satir) return;
+            DXMouseEventArgs.GetMouseArgs(e).Handled = true;
+            BeginInvoke(() => KilitDegistir(satir.Nokta));
         };
 
         FlowLayoutPanel ust = Satir();
