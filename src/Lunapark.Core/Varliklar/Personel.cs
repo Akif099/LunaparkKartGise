@@ -49,6 +49,7 @@ public class Personel : TemelVarlik
             Convert.FromBase64String(SifreOzeti));
 
     public void PasifYap() => Aktif = false;
+    public void AktifYap() => Aktif = true;
 
     private static byte[] OzetCikar(string sifre, byte[] tuz)
         => Rfc2898DeriveBytes.Pbkdf2(sifre, tuz, TekrarSayisi, HashAlgorithmName.SHA256, 32);
