@@ -10,6 +10,7 @@ namespace Lunapark.UI.Formlar;
 public abstract class DiyalogFormu : TemelForm
 {
     private readonly TableLayoutPanel _alanlar;
+    private readonly FlowLayoutPanel _dugmeler;
 
     protected DiyalogFormu(Veritabani? veritabani, string baslik, string tamamMetni)
         : base(veritabani, baslik)
@@ -32,21 +33,24 @@ public abstract class DiyalogFormu : TemelForm
         var iptal = new SimpleButton { Name = "btnIptal", Text = "Vazgeç", Width = 100, Height = 36, DialogResult = DialogResult.Cancel };
         tamam.Click += (_, _) => { if (Tamamla()) DialogResult = DialogResult.OK; };
 
-        var dugmeler = new FlowLayoutPanel
+        _dugmeler = new FlowLayoutPanel
         {
             FlowDirection = FlowDirection.RightToLeft,
+            WrapContents = false,
             AutoSize = true,
             Dock = DockStyle.Bottom,
             Padding = new Padding(0, 12, 0, 0),
         };
-        dugmeler.Controls.Add(iptal);
-        dugmeler.Controls.Add(tamam);
+        _dugmeler.Controls.Add(iptal);
+        _dugmeler.Controls.Add(tamam);
 
         Controls.Add(_alanlar);
-        Controls.Add(dugmeler);
+        Controls.Add(_dugmeler);
         AcceptButton = tamam;
         CancelButton = iptal;
     }
+
+    protected void EkDugme(SimpleButton dugme) => _dugmeler.Controls.Add(dugme);
 
     /// <summary>İşlem başarılıysa true döner ve pencere kapanır.</summary>
     protected abstract bool Tamamla();

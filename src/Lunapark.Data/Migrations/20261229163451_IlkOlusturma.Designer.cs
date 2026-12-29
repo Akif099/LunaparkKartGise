@@ -11,7 +11,7 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 namespace Lunapark.Data.Migrations
 {
     [DbContext(typeof(LunaparkDbContext))]
-    [Migration("20261227142606_IlkOlusturma")]
+    [Migration("20261229163451_IlkOlusturma")]
     partial class IlkOlusturma
     {
         /// <inheritdoc />
@@ -20,13 +20,52 @@ namespace Lunapark.Data.Migrations
 #pragma warning disable 612, 618
             modelBuilder.HasAnnotation("ProductVersion", "10.0.16");
 
+            modelBuilder.Entity("Lunapark.Core.Varliklar.Gise", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Ad")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("KilitNedeni")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("Kilitli")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Ad")
+                        .IsUnique();
+
+                    b.ToTable("Giseler");
+                });
+
             modelBuilder.Entity("Lunapark.Core.Varliklar.Islem", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("Aciklama")
+                        .HasColumnType("TEXT");
+
                     b.Property<int>("KartId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<decimal>("KasaEtkisi")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("KullanimNo")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("OdemeTuru")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("OnaylayanId")
                         .HasColumnType("INTEGER");
 
                     b.Property<int?>("OyuncakId")
@@ -52,6 +91,8 @@ namespace Lunapark.Data.Migrations
 
                     b.HasIndex("KartId");
 
+                    b.HasIndex("OnaylayanId");
+
                     b.HasIndex("OyuncakId");
 
                     b.HasIndex("Tarih");
@@ -67,9 +108,6 @@ namespace Lunapark.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
-                    b.Property<DateTime>("AcilisTarihi")
-                        .HasColumnType("TEXT");
-
                     b.Property<decimal>("Bakiye")
                         .IsConcurrencyToken()
                         .HasColumnType("TEXT");
@@ -83,14 +121,8 @@ namespace Lunapark.Data.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
-                    b.Property<string>("KartTuru")
-                        .IsRequired()
-                        .HasMaxLength(8)
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("SahipAdi")
-                        .HasMaxLength(100)
-                        .HasColumnType("TEXT");
+                    b.Property<int>("KullanimNo")
+                        .HasColumnType("INTEGER");
 
                     b.HasKey("Id");
 
@@ -98,10 +130,35 @@ namespace Lunapark.Data.Migrations
                         .IsUnique();
 
                     b.ToTable("Kartlar");
+                });
 
-                    b.HasDiscriminator<string>("KartTuru").HasValue("Kart");
+            modelBuilder.Entity("Lunapark.Core.Varliklar.KilitKaydi", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
 
-                    b.UseTphMappingStrategy();
+                    b.Property<bool>("Kilitlendi")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Neden")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("PersonelId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("Tarih")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Yer")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PersonelId");
+
+                    b.ToTable("KilitKayitlari");
                 });
 
             modelBuilder.Entity("Lunapark.Core.Varliklar.Oyuncak", b =>
@@ -120,6 +177,12 @@ namespace Lunapark.Data.Migrations
 
                     b.Property<decimal>("Fiyat")
                         .HasColumnType("TEXT");
+
+                    b.Property<string>("KilitNedeni")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("Kilitli")
+                        .HasColumnType("INTEGER");
 
                     b.Property<int>("MinBoyCm")
                         .HasColumnType("INTEGER");
@@ -181,8 +244,14 @@ namespace Lunapark.Data.Migrations
                     b.Property<DateTime>("AcilisZamani")
                         .HasColumnType("TEXT");
 
+                    b.Property<decimal?>("BankaToplami")
+                        .HasColumnType("TEXT");
+
                     b.Property<decimal?>("BeklenenKasa")
                         .HasColumnType("TEXT");
+
+                    b.Property<int>("GiseId")
+                        .HasColumnType("INTEGER");
 
                     b.Property<DateTime?>("KapanisZamani")
                         .HasColumnType("TEXT");
@@ -195,6 +264,10 @@ namespace Lunapark.Data.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("GiseId")
+                        .IsUnique()
+                        .HasFilter("KapanisZamani IS NULL");
+
                     b.HasIndex("PersonelId")
                         .IsUnique()
                         .HasFilter("KapanisZamani IS NULL");
@@ -202,34 +275,18 @@ namespace Lunapark.Data.Migrations
                     b.ToTable("Vardiyalar");
                 });
 
-            modelBuilder.Entity("Lunapark.Core.Varliklar.OgrenciKart", b =>
-                {
-                    b.HasBaseType("Lunapark.Core.Varliklar.Kart");
-
-                    b.HasDiscriminator().HasValue("Ogrenci");
-                });
-
-            modelBuilder.Entity("Lunapark.Core.Varliklar.StandartKart", b =>
-                {
-                    b.HasBaseType("Lunapark.Core.Varliklar.Kart");
-
-                    b.HasDiscriminator().HasValue("Standart");
-                });
-
-            modelBuilder.Entity("Lunapark.Core.Varliklar.VipKart", b =>
-                {
-                    b.HasBaseType("Lunapark.Core.Varliklar.Kart");
-
-                    b.HasDiscriminator().HasValue("Vip");
-                });
-
             modelBuilder.Entity("Lunapark.Core.Varliklar.Islem", b =>
                 {
-                    b.HasOne("Lunapark.Core.Varliklar.Kart", null)
+                    b.HasOne("Lunapark.Core.Varliklar.Kart", "Kart")
                         .WithMany("Islemler")
                         .HasForeignKey("KartId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("Lunapark.Core.Varliklar.Personel", "Onaylayan")
+                        .WithMany()
+                        .HasForeignKey("OnaylayanId")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("Lunapark.Core.Varliklar.Oyuncak", "Oyuncak")
                         .WithMany()
@@ -241,18 +298,41 @@ namespace Lunapark.Data.Migrations
                         .HasForeignKey("VardiyaId")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.Navigation("Kart");
+
+                    b.Navigation("Onaylayan");
+
                     b.Navigation("Oyuncak");
 
                     b.Navigation("Vardiya");
                 });
 
-            modelBuilder.Entity("Lunapark.Core.Varliklar.Vardiya", b =>
+            modelBuilder.Entity("Lunapark.Core.Varliklar.KilitKaydi", b =>
                 {
                     b.HasOne("Lunapark.Core.Varliklar.Personel", "Personel")
                         .WithMany()
                         .HasForeignKey("PersonelId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.Navigation("Personel");
+                });
+
+            modelBuilder.Entity("Lunapark.Core.Varliklar.Vardiya", b =>
+                {
+                    b.HasOne("Lunapark.Core.Varliklar.Gise", "Gise")
+                        .WithMany()
+                        .HasForeignKey("GiseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Lunapark.Core.Varliklar.Personel", "Personel")
+                        .WithMany()
+                        .HasForeignKey("PersonelId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Gise");
 
                     b.Navigation("Personel");
                 });

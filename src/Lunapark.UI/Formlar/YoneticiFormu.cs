@@ -1,0 +1,260 @@
+using DevExpress.Utils;
+using DevExpress.XtraEditors;
+using DevExpress.XtraEditors.Controls;
+using DevExpress.XtraGrid;
+using DevExpress.XtraGrid.Views.Grid;
+using Lunapark.Core.Servisler;
+using Lunapark.Core.Varliklar;
+using Lunapark.Data;
+
+namespace Lunapark.UI.Formlar;
+
+/// <summary>
+/// Yöneticinin canlı izleme ekranı. Gişelerdeki yüklemeler ve oyuncaklardaki harcamalar
+/// kendiliğinden görünür; şüpheli gişe veya oyuncak buradan kilitlenir.
+/// </summary>
+public class YoneticiFormu : TemelForm
+{
+    private record NoktaSatiri(IzlemeNoktasi Nokta, string Ad, string Gorevli, decimal Bugun, string Durum, string Kilit);
+
+    private const string TumYerler = "Tüm yerler";
+
+    private readonly Veritabani _veritabani;
+    private readonly Personel _yonetici;
+    private IzlemeDurumu? _durum;
+
+    private readonly LabelControl _lblNakit = RenkliEtiket("lblNakit", 20F, Color.White);
+    private readonly LabelControl _lblBanka = RenkliEtiket("lblBanka", 20F, Color.White);
+    private readonly LabelControl _lblHarcama = RenkliEtiket("lblHarcama", 20F, Color.White);
+    private readonly LabelControl _lblKart = RenkliEtiket("lblKart", 20F, Color.White);
+    private readonly LabelControl _lblYenileme = Etiket("lblYenileme", 9F);
+    private readonly GridControl _grdNoktalar = new() { Name = "grdNoktalar", Dock = DockStyle.Fill };
+    private readonly GridControl _grdAkis = new() { Name = "grdAkis", Dock = DockStyle.Fill };
+    private readonly ComboBoxEdit _cmbYer = new() { Name = "cmbYer", Width = 180 };
+    private readonly TextEdit _txtKart = new() { Name = "txtKart", Width = 130 };
+
+    public YoneticiFormu(Veritabani veritabani, Personel yonetici) : base(veritabani, "Lunapark - Yönetici")
+    {
+        _veritabani = veritabani;
+        _yonetici = yonetici;
+        ClientSize = new Size(1380, 760);
+        MinimumSize = new Size(1200, 640);
+
+        var bolme = new SplitContainerControl { Dock = DockStyle.Fill, SplitterPosition = 640 };
+        bolme.Panel1.Controls.Add(NoktaPaneli());
+        bolme.Panel2.Controls.Add(AkisPaneli());
+        Controls.Add(bolme);
+        Controls.Add(OzetPaneli());
+        Controls.Add(UstPanel());
+
+        Dene(o => Goster(new IzlemeServisi(o).Bugun()));
+        Tekrarla(Yenile);
+    }
+
+    // ---------- Canlı izleme ----------
+
+    private void Yenile()
+    {
+        IzlemeDurumu? yeni = null;
+        if (SessizDene(o => yeni = new IzlemeServisi(o).Bugun())) Goster(yeni!);
+        else _lblYenileme.Text = "Veritabanına ulaşılamadı, yeniden deneniyor...";
+    }
+
+    private void Goster(IzlemeDurumu yeni)
+    {
+        _lblNakit.Text = $"{yeni.Ozet.NakitYukleme:N2} TL";
+        _lblBanka.Text = $"{yeni.Ozet.BankaYukleme:N2} TL";
+        _lblHarcama.Text = $"{yeni.Ozet.Harcama:N2} TL";
+        _lblKart.Text = $"{yeni.Ozet.MusteridekiKart}";
+        _lblYenileme.Text = $"Son yenileme: {DateTime.Now:HH:mm:ss}";
+
+        // Tablolar yalnızca bir şey değiştiyse yenilenir; böylece seçim ve kaydırma bozulmaz.
+        bool noktalarDegisti = _durum is null || !_durum.Noktalar.SequenceEqual(yeni.Noktalar);
+        bool akisDegisti = _durum is null || !_durum.Akis.SequenceEqual(yeni.Akis);
+        _durum = yeni;
+        if (noktalarDegisti) NoktalariGoster();
+        if (akisDegisti) AkisiGoster();
+    }
+
+    private void NoktalariGoster()
+    {
+        var gorunum = (GridView)_grdNoktalar.MainView;
+        int secili = gorunum.FocusedRowHandle;
+        _grdNoktalar.DataSource = _durum!.Noktalar.Select(n => new NoktaSatiri(
+            n, n.Ad, n.Gorevli, n.BugunkuTutar, n.Durum, n.Kilitli ? "Kilidi Aç" : "Kilitle")).ToList();
+        gorunum.FocusedRowHandle = secili;
+
+        string yer = _cmbYer.Text;
+        _cmbYer.Properties.Items.Clear();
+        _cmbYer.Properties.Items.Add(TumYerler);
+        _cmbYer.Properties.Items.AddRange(_durum.Noktalar.Select(n => n.Ad).ToArray());
+        _cmbYer.EditValue = _cmbYer.Properties.Items.Contains(yer) ? yer : TumYerler;
+    }
+
+    private void AkisiGoster()
+    {
+        if (_durum is null) return;
+        string kart = _txtKart.Text.Trim();
+        _grdAkis.DataSource = _durum.Akis
+            .Where(a => _cmbYer.Text is "" or TumYerler || a.Yer == _cmbYer.Text)
+            .Where(a => kart == "" || a.KartNo.Contains(kart)).ToList();
+    }
+
+    // ---------- Kilitleme ----------
+
+    private void KilitDegistir(IzlemeNoktasi nokta)
+    {
+        string? neden = null;
+        if (!nokta.Kilitli)
+        {
+            using var form = new MetinFormu($"{nokta.Ad} Kilitlensin mi?", "Kilitleme nedeni");
+            if (form.ShowDialog(this) != DialogResult.OK) return;
+            neden = form.Metin;
+        }
+        else if (!Onayla($"{nokta.Ad} kilidi açılsın mı?")) return;
+
+        Dene(o =>
+        {
+            var servis = new GiseServisi(o);
+            if (nokta.GiseMi) servis.GiseKilidiDegistir(nokta.Id, !nokta.Kilitli, neden, _yonetici.Id);
+            else servis.OyuncakKilidiDegistir(nokta.Id, !nokta.Kilitli, neden, _yonetici.Id);
+        });
+        Yenile();
+    }
+
+    private void GiseEkle()
+    {
+        using var form = new MetinFormu("Yeni Gişe", "Gişe adı");
+        if (form.ShowDialog(this) != DialogResult.OK) return;
+        Dene(o => new GiseServisi(o).Ekle(form.Metin));
+        Yenile();
+    }
+
+    private void PencereAc(TemelForm form)
+    {
+        using (form) form.ShowDialog(this);
+        Yenile();
+    }
+
+    // ---------- Ekran düzeni ----------
+
+    private Control UstPanel()
+    {
+        var panel = new TableLayoutPanel
+        {
+            Dock = DockStyle.Top, Height = 64, ColumnCount = 2, BackColor = Renkler.Lacivert, Padding = new Padding(16, 0, 12, 0),
+        };
+        panel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        panel.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        panel.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+
+        LabelControl baslik = RenkliEtiket("lblBaslik", 18F, Color.White);
+        baslik.Text = $"CANLI İZLEME  |  {_yonetici.AdSoyad}";
+        baslik.Anchor = AnchorStyles.Left;
+
+        FlowLayoutPanel dugmeler = Satir();
+        dugmeler.Anchor = AnchorStyles.Right;
+        void Ekle(string ad, string metin, Action is_)
+            => dugmeler.Controls.Add(RenkliDugme(ad, metin, is_, new Size(118, 40), Renkler.Turuncu, 10F));
+        Ekle("btnOyuncaklar", "Oyuncaklar", () => PencereAc(new OyuncakYonetimFormu(_veritabani)));
+        Ekle("btnKartlar", "Kartlar", () => PencereAc(new KartYonetimFormu(_veritabani)));
+        Ekle("btnPersonel", "Personel", () => PencereAc(new PersonelYonetimFormu(_veritabani, _yonetici)));
+        Ekle("btnRaporlar", "Raporlar", () => PencereAc(new RaporFormu(_veritabani)));
+
+        panel.Controls.Add(baslik);
+        panel.Controls.Add(dugmeler);
+        return panel;
+    }
+
+    private Control OzetPaneli()
+    {
+        var panel = new TableLayoutPanel { Dock = DockStyle.Top, Height = 112, ColumnCount = 4, Padding = new Padding(8) };
+        panel.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        for (int i = 0; i < 4; i++) panel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 25));
+        panel.Controls.Add(Kutu("Bugün nakit yükleme", _lblNakit, Renkler.Yesil));
+        panel.Controls.Add(Kutu("Bugün banka kartı yükleme", _lblBanka, Renkler.Mor));
+        panel.Controls.Add(Kutu("Bugün oyuncaklarda harcanan", _lblHarcama, Renkler.Turuncu));
+        panel.Controls.Add(Kutu("Müşterideki kart", _lblKart, Renkler.Gri));
+        return panel;
+    }
+
+    private static Control Kutu(string baslik, LabelControl deger, Color renk)
+    {
+        var kutu = new Panel { Dock = DockStyle.Fill, BackColor = renk, Margin = new Padding(6) };
+        LabelControl etiket = RenkliEtiket("", 10F, Color.White, FontStyle.Regular);
+        etiket.Text = baslik;
+        etiket.Location = new Point(16, 10);
+        deger.Location = new Point(14, 34);
+        kutu.Controls.Add(etiket);
+        kutu.Controls.Add(deger);
+        return kutu;
+    }
+
+    private Control NoktaPaneli()
+    {
+        GridView gorunum = ListeGorunumu(_grdNoktalar);
+        SutunEkle(gorunum, nameof(NoktaSatiri.Ad), "Gişe / Oyuncak", 130);
+        SutunEkle(gorunum, nameof(NoktaSatiri.Gorevli), "Görevli", 110);
+        SutunEkle(gorunum, nameof(NoktaSatiri.Bugun), "Bugün (TL)", 85, FormatType.Numeric, "n2");
+        SutunEkle(gorunum, nameof(NoktaSatiri.Durum), "Durum", 170);
+        SutunEkle(gorunum, nameof(NoktaSatiri.Kilit), "Kilit", 85);
+        var kilit = gorunum.Columns[nameof(NoktaSatiri.Kilit)];
+        kilit.AppearanceCell.Font = new Font("Segoe UI", 9F, FontStyle.Bold | FontStyle.Underline);
+        kilit.AppearanceCell.ForeColor = Renkler.Kirmizi;
+
+        gorunum.RowStyle += (_, e) =>
+        {
+            if (gorunum.GetRow(e.RowHandle) is not NoktaSatiri { Nokta.Kilitli: true }) return;
+            e.Appearance.BackColor = Renkler.AcikKirmizi;
+            e.HighPriority = true;
+        };
+        gorunum.RowCellClick += (_, e) =>
+        {
+            if (e.Column == kilit && gorunum.GetRow(e.RowHandle) is NoktaSatiri satir) KilitDegistir(satir.Nokta);
+        };
+
+        FlowLayoutPanel ust = Satir();
+        ust.Dock = DockStyle.Top;
+        ust.Padding = new Padding(8, 4, 8, 4);
+        ust.Controls.Add(Dugme("btnGiseEkle", "Yeni Gişe", GiseEkle, 120));
+
+        var grup = new GroupControl { Text = "Gişeler ve oyuncaklar", Dock = DockStyle.Fill };
+        grup.Controls.Add(_grdNoktalar);
+        grup.Controls.Add(ust);
+        return grup;
+    }
+
+    private Control AkisPaneli()
+    {
+        GridView gorunum = ListeGorunumu(_grdAkis);
+        SutunEkle(gorunum, nameof(AkisSatiri.Tarih), "Saat", 75, FormatType.DateTime, "HH:mm:ss");
+        SutunEkle(gorunum, nameof(AkisSatiri.Yer), "Nereden", 120);
+        SutunEkle(gorunum, nameof(AkisSatiri.Kisi), "Kim", 110);
+        SutunEkle(gorunum, nameof(AkisSatiri.KartNo), "Kart", 65);
+        SutunEkle(gorunum, nameof(AkisSatiri.Islem), "İşlem", 150);
+        SutunEkle(gorunum, nameof(AkisSatiri.Tutar), "Tutar", 80, FormatType.Numeric, "+#,##0.00;-#,##0.00");
+        SutunEkle(gorunum, nameof(AkisSatiri.Kalan), "Kalan", 80, FormatType.Numeric, "n2");
+        gorunum.RowCellStyle += (_, e) =>
+        {
+            if (e.Column.FieldName != nameof(AkisSatiri.Tutar) || gorunum.GetRow(e.RowHandle) is not AkisSatiri satir) return;
+            e.Appearance.ForeColor = satir.GirisMi ? Renkler.Yesil : Renkler.Kirmizi;
+            e.Appearance.Font = new Font(e.Appearance.Font, FontStyle.Bold);
+        };
+
+        _cmbYer.Properties.TextEditStyle = TextEditStyles.DisableTextEditor;
+        _txtKart.Properties.NullValuePrompt = "Kart no";
+        _cmbYer.SelectedIndexChanged += (_, _) => AkisiGoster();
+        _txtKart.EditValueChanged += (_, _) => AkisiGoster();
+        FlowLayoutPanel ust = Satir();
+        ust.Dock = DockStyle.Top;
+        ust.Padding = new Padding(8, 4, 8, 4);
+        _cmbYer.Margin = _txtKart.Margin = new Padding(3, 8, 8, 8);
+        _lblYenileme.Margin = new Padding(12, 14, 3, 3);
+        ust.Controls.AddRange(new Control[] { _cmbYer, _txtKart, _lblYenileme });
+
+        var grup = new GroupControl { Text = "Bugünkü işlemler (canlı)", Dock = DockStyle.Fill };
+        grup.Controls.Add(_grdAkis);
+        grup.Controls.Add(ust);
+        return grup;
+    }
+}

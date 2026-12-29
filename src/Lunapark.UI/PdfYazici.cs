@@ -1,6 +1,7 @@
 using DevExpress.Drawing;
 using DevExpress.Drawing.Printing;
 using DevExpress.XtraGrid;
+using DevExpress.XtraGrid.Views.Grid;
 using DevExpress.XtraPrinting;
 
 namespace Lunapark.UI;
@@ -15,6 +16,7 @@ public static class PdfYazici
         {
             Component = grid,
             PaperKind = DXPaperKind.A4,
+            Landscape = ((GridView)grid.MainView).VisibleColumns.Count > 6, // Geniş tablo yatay sayfaya sığar.
             Margins = new DXMargins(50, 50, 125, 60), // Üstte DevExpress deneme bildirimine yer kalır.
         };
 

@@ -47,6 +47,33 @@ public abstract class TemelForm : XtraForm
         return false;
     }
 
+    /// <summary>
+    /// Arka planda tekrarlanan yenilemeler için: hata olursa pencere açmaz, false döner.
+    /// Bir sonraki yenilemede yeniden denenir.
+    /// </summary>
+    protected bool SessizDene(Action<IVeriOturumu> adim)
+    {
+        try
+        {
+            using IVeriOturumu oturum = _veritabani!.OturumAc();
+            adim(oturum);
+            return true;
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>Form açık kaldığı sürece işi belirli aralıklarla tekrarlar.</summary>
+    protected void Tekrarla(Action is_, int milisaniye = 2000)
+    {
+        var sayac = new System.Windows.Forms.Timer { Interval = milisaniye };
+        sayac.Tick += (_, _) => is_();
+        Shown += (_, _) => sayac.Start();
+        Disposed += (_, _) => sayac.Dispose();
+    }
+
     protected void Uyar(string mesaj)
         => XtraMessageBox.Show(this, mesaj, "Uyarı", MessageBoxButtons.OK, MessageBoxIcon.Warning);
 
@@ -87,6 +114,27 @@ public abstract class TemelForm : XtraForm
     {
         var dugme = new SimpleButton { Name = ad, Text = metin, Width = genislik, Height = 38 };
         dugme.Click += (_, _) => tiklaninca();
+        return dugme;
+    }
+
+    protected static LabelControl RenkliEtiket(string ad, float boyut, Color renk, FontStyle stil = FontStyle.Bold)
+    {
+        LabelControl etiket = Etiket(ad, boyut, stil);
+        etiket.Appearance.ForeColor = renk;
+        return etiket;
+    }
+
+    protected static SimpleButton RenkliDugme(string ad, string metin, Action tiklaninca, Size boyut, Color renk, float yazi = 11F)
+    {
+        SimpleButton dugme = Dugme(ad, metin, tiklaninca, boyut.Width);
+        dugme.Height = boyut.Height;
+        dugme.Appearance.BackColor = renk;
+        dugme.Appearance.ForeColor = Color.White;
+        dugme.Appearance.Font = new Font("Segoe UI", yazi, FontStyle.Bold);
+        dugme.Appearance.Options.UseBackColor = dugme.Appearance.Options.UseForeColor = dugme.Appearance.Options.UseFont = true;
+
+        // Kapalı düğme renkli kalıp açıkmış gibi görünmesin.
+        dugme.EnabledChanged += (_, _) => dugme.Appearance.BackColor = dugme.Enabled ? renk : Color.FromArgb(214, 217, 224);
         return dugme;
     }
 

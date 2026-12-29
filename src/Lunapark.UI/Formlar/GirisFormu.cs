@@ -13,8 +13,11 @@ public class GirisFormu : DiyalogFormu
     {
         _kullaniciAdi = AlanEkle("Kullanıcı adı", new TextEdit { Name = "txtKullaniciAdi" });
         _sifre = AlanEkle("Şifre", SifreKutusu("txtSifre"));
+        EkDugme(Dugme("btnTerminal", "El Terminali", () => { TerminalIstendi = true; DialogResult = DialogResult.OK; }, 98));
     }
 
+    /// <summary>Giriş yapmadan el terminali ekranı istendi.</summary>
+    public bool TerminalIstendi { get; private set; }
     public Personel? GirisYapan { get; private set; }
 
     protected override bool Tamamla()

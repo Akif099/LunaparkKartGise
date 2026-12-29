@@ -1,4 +1,3 @@
-using System.Globalization;
 using Lunapark.Core.Arayuzler;
 using Lunapark.Core.Istisnalar;
 using Lunapark.Core.Varliklar;
@@ -8,15 +7,11 @@ namespace Lunapark.Core.Servisler;
 /// <summary>Oyuncak ekleme, listeleme, güncelleme ve silme işlemleri.</summary>
 public class OyuncakServisi
 {
-    // Türkçe kurallarıyla karşılaştırır: "IŞIK" ile "ışık" aynı addır.
-    private static readonly StringComparer AdKarsilastirici =
-        StringComparer.Create(CultureInfo.GetCultureInfo("tr-TR"), ignoreCase: true);
-
     private readonly IVeriOturumu _veri;
 
     public OyuncakServisi(IVeriOturumu veri) => _veri = veri;
 
-    public List<Oyuncak> Listele() => _veri.Oyuncaklar.Listele().OrderBy(o => o.Ad, AdKarsilastirici).ToList();
+    public List<Oyuncak> Listele() => _veri.Oyuncaklar.Listele().OrderBy(o => o.Ad, Metinler.Karsilastirici).ToList();
 
     public Oyuncak Getir(int id)
         => _veri.Oyuncaklar.Getir(id) ?? throw new KayitBulunamadiException("Oyuncak bulunamadı.");
@@ -55,7 +50,7 @@ public class OyuncakServisi
 
     private void AdBenzersizOlmali(Oyuncak oyuncak)
     {
-        if (_veri.Oyuncaklar.Listele().Any(o => o != oyuncak && AdKarsilastirici.Equals(o.Ad, oyuncak.Ad)))
+        if (_veri.Oyuncaklar.Listele().Any(o => o != oyuncak && Metinler.Ayni(o.Ad, oyuncak.Ad)))
             throw new GecersizIslemException($"{oyuncak.Ad} adında bir oyuncak zaten var.");
     }
 }

@@ -40,6 +40,12 @@ public class KartKullanilamazException : LunaparkException
         : base($"{kartNo} numaralı kart kullanılamaz (durum: {durum.Metin()}).") { }
 }
 
+public class KilitliException : LunaparkException
+{
+    public KilitliException(string yer)
+        : base($"{yer} yönetici tarafından kilitlendi. Yöneticinize başvurun.") { }
+}
+
 public class OyuncakKapaliException : LunaparkException
 {
     public OyuncakKapaliException(string ad, OyuncakDurumu durum)

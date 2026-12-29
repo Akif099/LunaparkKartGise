@@ -2,111 +2,140 @@ using DevExpress.Utils;
 using DevExpress.XtraEditors;
 using DevExpress.XtraGrid;
 using DevExpress.XtraGrid.Views.Grid;
+using Lunapark.Core.Arayuzler;
 using Lunapark.Core.Servisler;
 using Lunapark.Core.Varliklar;
 using Lunapark.Data;
 
 namespace Lunapark.UI.Formlar;
 
-/// <summary>Gişe görevlisinin kart açtığı, para yüklediği ve iade yaptığı ana ekran.</summary>
+/// <summary>Gişe görevlisinin ekranı: kart okutma, kart verme, para yükleme ve kartı geri alma.</summary>
 public class GiseFormu : TemelForm
 {
-    /// <summary>İşlem tablosundaki bir satır.</summary>
-    private record IslemSatiri(DateTime Tarih, string Islem, string Oyuncak, decimal Tutar, decimal Bakiye);
+    private record IslemSatiri(DateTime Tarih, string Islem, string Oyuncak, decimal Tutar, decimal Kalan);
 
-    private static readonly int[] HazirTutarlar = { 100, 200, 500, 1000 };
+    private const int SolGenislik = 500;
+    private static readonly int[] HazirTutarlar = { 50, 100, 200, 500, 1000 };
 
     private readonly Veritabani _veritabani;
     private readonly Personel _personel;
     private int? _vardiyaId;
-    private string? _kartNo;
-
-    private readonly LabelControl _lblVardiya = Etiket("lblVardiya", 10F);
-    private readonly SimpleButton _btnVardiya;
-    private readonly TextEdit _txtKartNo = new() { Name = "txtKartNo", Width = 190 };
-    private readonly LabelControl _lblKart = Etiket("lblKart", 12F);
-    private readonly LabelControl _lblBakiye = Etiket("lblBakiye", 26F, FontStyle.Bold);
-    private readonly SpinEdit _spnTutar = DiyalogFormu.ParaKutusu("spnTutar");
-    private readonly SimpleButton _btnYukle, _btnIade, _btnKayip;
-    private readonly FlowLayoutPanel _hazirTutarPaneli = Satir();
-    private readonly GridControl _grid = new() { Name = "grdIslemler", Dock = DockStyle.Fill };
     private Kart? _kart;
+
+    private readonly LabelControl _lblGise = RenkliEtiket("lblGise", 18F, Color.White);
+    private readonly TextEdit _txtKartNo = new() { Name = "txtKartNo", Width = SolGenislik };
+    private readonly Panel _kartPaneli = new() { Name = "pnlKart", Size = new Size(SolGenislik, 130) };
+    private readonly LabelControl _lblKart = RenkliEtiket("lblKart", 13F, Color.White);
+    private readonly LabelControl _lblBakiye = RenkliEtiket("lblBakiye", 32F, Color.White);
+    private readonly LabelControl _lblTutar = Etiket("lblTutar", 11F);
+    private readonly SpinEdit _spnTutar = DiyalogFormu.ParaKutusu("spnTutar");
+    private readonly CheckButton _chkNakit = OdemeDugmesi("chkNakit", "NAKİT");
+    private readonly CheckButton _chkBanka = OdemeDugmesi("chkBanka", "BANKA KARTI");
+    private readonly FlowLayoutPanel _paraPaneli = new()
+    {
+        AutoSize = true, FlowDirection = FlowDirection.TopDown, WrapContents = false, Margin = new Padding(0),
+    };
+    private readonly SimpleButton _btnYukle, _btnGeriAl, _btnIade, _btnKayip;
+    private readonly GridControl _grid = new() { Name = "grdIslemler", Dock = DockStyle.Fill };
+
+    // Vardiya yokken veya gişe kilitliyken bütün ekranı kaplayan perde
+    private readonly Control _icerik;
+    private bool _perdeAcik = true;
+    private readonly TableLayoutPanel _perde = new() { Name = "pnlPerde", Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 5 };
+    private readonly LabelControl _lblPerde = RenkliEtiket("lblPerde", 36F, Color.White);
+    private readonly LabelControl _lblPerdeAlt = RenkliEtiket("lblPerdeAlt", 15F, Color.White, FontStyle.Regular);
+    private readonly SimpleButton _btnVardiyaAc;
 
     public GiseFormu(Veritabani veritabani, Personel personel) : base(veritabani, "Lunapark - Gişe")
     {
         _veritabani = veritabani;
         _personel = personel;
-        ClientSize = new Size(1240, 660);
-        MinimumSize = new Size(1180, 620);
+        ClientSize = new Size(1240, 720);
+        MinimumSize = new Size(1100, 700);
 
-        _btnVardiya = Dugme("btnVardiya", "Vardiya Aç", VardiyaDugmesi, 150);
-        _btnYukle = Dugme("btnYukle", "Para Yükle", ParaYukle, 150);
-        _btnIade = Dugme("btnIade", "İade Et", IadeEt, 120);
-        _btnKayip = Dugme("btnKayip", "Kayıp Bildir", KayipDugmesi, 180);
+        _btnYukle = RenkliDugme("btnYukle", "PARA YÜKLE", Yukle, new Size(SolGenislik, 58), Renkler.Yesil, 16F);
+        _btnGeriAl = RenkliDugme("btnGeriAl", $"Kartı Geri Al ({Kart.DepozitoTutari:N0} TL)", GeriAl, new Size(190, 44), Renkler.Turuncu, 10F);
+        _btnIade = Dugme("btnIade", "Kalan Parayı İade Et", ParaIade, 170);
+        _btnKayip = Dugme("btnKayip", "Kayıp Bildir", KayipDegistir, 128);
+        _btnIade.Height = _btnKayip.Height = 44;
+        _btnVardiyaAc = RenkliDugme("btnVardiyaAc", "VARDİYA AÇ", VardiyaAc, new Size(280, 64), Renkler.Turuncu, 16F);
 
-        Controls.Add(IslemPaneli());
-        Controls.Add(KartPaneli());
-        Controls.Add(UstPanel());
+        _icerik = Icerik();
+        PerdeyiKur();
+        Controls.Add(_perde);
+        Controls.Add(_icerik);
 
         _txtKartNo.KeyDown += (_, e) =>
         {
-            if (e.KeyCode != Keys.Enter) return;
+            if (e.KeyCode != Keys.Enter) return; // Kart okuyucu da kodun sonunda Enter gönderir.
             e.SuppressKeyPress = true;
-            KartBul(_txtKartNo.Text);
+            KartOkut(_txtKartNo.Text);
         };
         FormClosing += KapanirkenSor;
 
-        VardiyaYenile();
-        KartGoster(null, new List<Islem>());
+        KartiTemizle("KARTI OKUTUN", Renkler.Gri);
+        Dene(DurumuOku);
+        Tekrarla(() => SessizDene(DurumuOku)); // Yönetici kilitlerse birkaç saniyede görünür.
     }
 
-    // ---------- Vardiya ----------
+    // ---------- Vardiya ve kilit ----------
 
-    private void VardiyaYenile()
+    private void DurumuOku(IVeriOturumu veri)
     {
-        Dene(o =>
-        {
-            Vardiya? vardiya = new VardiyaServisi(o).AcikVardiya(_personel.Id);
-            _vardiyaId = vardiya?.Id;
-            _lblVardiya.Text = vardiya is null
-                ? "Vardiya kapalı - para işlemi için vardiya açın"
-                : $"Vardiya açık - {vardiya.AcilisZamani:dd.MM.yyyy HH:mm}";
-        });
-        _btnVardiya.Text = _vardiyaId is null ? "Vardiya Aç" : "Vardiyayı Kapat";
-        DugmeleriAyarla();
+        Vardiya? vardiya = new VardiyaServisi(veri).AcikVardiya(_personel.Id);
+        _vardiyaId = vardiya?.Id;
+
+        if (vardiya is null)
+            PerdeGoster(Renkler.Lacivert, $"Hoş geldin {_personel.AdSoyad}", "Çalışmaya başlamak için vardiya aç.", vardiyaAcilabilir: true);
+        else if (vardiya.Gise.Kilitli)
+            PerdeGoster(Renkler.Kirmizi, $"{vardiya.Gise.Ad.ToUpper()} KİLİTLENDİ", "Yöneticinize başvurun.", vardiyaAcilabilir: false);
+        else
+            PerdeyiKaldir(vardiya);
     }
 
-    private void VardiyaDugmesi()
+    private void PerdeGoster(Color renk, string baslik, string alt, bool vardiyaAcilabilir)
     {
-        bool aciliyor = _vardiyaId is null;
-        using var form = aciliyor
-            ? new TutarFormu("Vardiya Aç", "Kasadaki açılış parası (TL)")
-            : new TutarFormu("Vardiyayı Kapat", "Sayılan kasa (TL)");
+        _perde.BackColor = renk;
+        _lblPerde.Text = baslik;
+        _lblPerdeAlt.Text = alt;
+        _btnVardiyaAc.Visible = vardiyaAcilabilir;
+        _icerik.Enabled = _icerik.Visible = false;
+        _perde.Visible = _perdeAcik = true;
+    }
+
+    private void PerdeyiKaldir(Vardiya vardiya)
+    {
+        _lblGise.Text = $"{vardiya.Gise.Ad}  |  {vardiya.Personel.AdSoyad}";
+        if (!_perdeAcik) return;
+        _perde.Visible = _perdeAcik = false;
+        _icerik.Enabled = _icerik.Visible = true;
+        _txtKartNo.Focus();
+    }
+
+    private void VardiyaAc()
+    {
+        using var form = new VardiyaAcFormu(_veritabani, _personel);
+        if (form.ShowDialog(this) != DialogResult.OK) return;
+        KartiTemizle("KARTI OKUTUN", Renkler.Gri);
+        Dene(DurumuOku);
+    }
+
+    private void VardiyaKapat()
+    {
+        using var form = new TutarFormu("Vardiyayı Kapat", "Çekmecede sayılan nakit (TL)");
         if (form.ShowDialog(this) != DialogResult.OK) return;
 
-        Vardiya? kapanan = null;
-        bool oldu = Dene(o =>
-        {
-            var servis = new VardiyaServisi(o);
-            if (aciliyor) servis.Ac(_personel.Id, form.Tutar);
-            else kapanan = servis.Kapat(_vardiyaId!.Value, form.Tutar);
-        });
+        Vardiya? v = null;
+        bool oldu = Dene(o => v = new VardiyaServisi(o).Kapat(_vardiyaId!.Value, form.Tutar));
+        Dene(DurumuOku);
         if (!oldu) return;
 
-        VardiyaYenile();
-        if (kapanan is not null) KasaSonucuGoster(kapanan);
-    }
-
-    private void KasaSonucuGoster(Vardiya v)
-    {
-        decimal fark = v.KasaFarki ?? 0;
+        decimal fark = v!.KasaFarki ?? 0;
         string sonuc = fark == 0 ? "Kasa tam."
-            : fark < 0 ? $"Kasa açığı: {-fark:N2} TL"
-            : $"Kasa fazlası: {fark:N2} TL";
+            : fark < 0 ? $"Kasa açığı: {-fark:N2} TL" : $"Kasa fazlası: {fark:N2} TL";
         XtraMessageBox.Show(this,
-            $"Beklenen: {v.BeklenenKasa:N2} TL\nSayılan: {v.SayilanKasa:N2} TL\n\n{sonuc}",
-            "Vardiya Kapandı", MessageBoxButtons.OK,
-            fark == 0 ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+            $"Beklenen nakit: {v.BeklenenKasa:N2} TL\nSayılan nakit: {v.SayilanKasa:N2} TL\nBanka kartı: {v.BankaToplami:N2} TL\n\n{sonuc}",
+            "Vardiya Kapandı", MessageBoxButtons.OK, fark == 0 ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
     }
 
     private void KapanirkenSor(object? sender, FormClosingEventArgs e)
@@ -116,175 +145,196 @@ public class GiseFormu : TemelForm
             e.Cancel = true;
     }
 
-    // ---------- Kart ----------
+    // ---------- Kart işlemleri ----------
 
-    private void KartBul(string kartNo)
+    private OdemeTuru SeciliOdeme => _chkBanka.Checked ? OdemeTuru.BankaKarti : OdemeTuru.Nakit;
+
+    private void KartOkut(string kartNo)
     {
-        if (string.IsNullOrWhiteSpace(kartNo))
-        {
-            Uyar("Kart numarasını girin.");
-            return;
-        }
+        if (string.IsNullOrWhiteSpace(kartNo)) return;
         Dene(o =>
         {
             var servis = new KartServisi(o);
-            Kart kart = servis.KartGetir(kartNo);
-            KartGoster(kart, servis.Gecmis(kart.Id));
-        });
+            Kart kart = servis.Getir(kartNo);
+            KartGoster(kart, servis.Gecmis(kart));
+        }, kuralHatasi: _ => KartiTemizle("KART TANINMADI", Renkler.Kirmizi));
+        _txtKartNo.Focus();
+        _txtKartNo.SelectAll(); // Sıradaki kart okutulunca eski numaranın yerine yazılır.
     }
 
-    private void KartAc()
+    /// <summary>İşlemi yapar, sonra kartı ve gişe durumunu yeniden okur.</summary>
+    private void IslemYap(Action<KartServisi> adim)
     {
-        using var form = new KartAcFormu(_veritabani);
-        if (form.ShowDialog(this) == DialogResult.OK)
-            KartBul(form.AcilanKartNo!);
+        if (Dene(o => adim(new KartServisi(o)))) _spnTutar.Value = 0;
+        Dene(DurumuOku);
+        KartOkut(_kart!.KartNo);
     }
 
-    private void ParaYukle()
+    private void Yukle()
     {
-        if (Dene(o => new KartServisi(o).Yukle(_kartNo!, _spnTutar.Value, _vardiyaId!.Value)))
-            _spnTutar.Value = 0;
-        KartBul(_kartNo!);
-    }
-
-    private void IadeEt()
-    {
+        string no = _kart!.KartNo;
         decimal tutar = _spnTutar.Value;
-        if (!Onayla($"{_kartNo} numaralı karttan {tutar:N2} TL iade edilsin mi?")) return;
-        if (Dene(o => new KartServisi(o).IadeEt(_kartNo!, tutar, _vardiyaId!.Value)))
-            _spnTutar.Value = 0;
-        KartBul(_kartNo!);
+        if (_kart.Durum == KartDurumu.Bosta) IslemYap(s => s.MusteriyeVer(no, tutar, SeciliOdeme, _vardiyaId!.Value));
+        else IslemYap(s => s.Yukle(no, tutar, SeciliOdeme, _vardiyaId!.Value));
     }
 
-    private void KayipDugmesi()
+    private void GeriAl()
     {
-        bool kayip = _kart!.Durum == KartDurumu.Kayip;
-        string soru = kayip ? "Kart yeniden kullanıma açılsın mı?" : "Kart kayıp olarak işaretlensin mi?";
-        if (!Onayla(soru)) return;
-        Dene(o =>
-        {
-            var servis = new KartServisi(o);
-            if (kayip) servis.YenidenAktifEt(_kartNo!);
-            else servis.KayipBildir(_kartNo!);
-        });
-        KartBul(_kartNo!);
+        if (Onayla($"Kartı alıp müşteriye {Kart.DepozitoTutari:N0} TL nakit verin. Onaylıyor musunuz?"))
+            IslemYap(s => s.GeriAl(_kart!.KartNo, _vardiyaId!.Value));
     }
 
-    // ---------- Diğer ekranlar ----------
-
-    private void TurnikeAc()
+    private void ParaIade()
     {
-        PencereAc(new TurnikeFormu(_veritabani));
-        if (_kartNo is not null) KartBul(_kartNo); // Turnikede bakiye değişmiş olabilir.
+        using var form = new ParaIadeFormu(_veritabani, _kart!, _vardiyaId!.Value);
+        form.ShowDialog(this);
+        Dene(DurumuOku);
+        KartOkut(_kart!.KartNo);
     }
 
-    private void PencereAc(TemelForm form)
+    private void KayipDegistir()
     {
-        using (form) form.ShowDialog(this);
+        bool kayip = _kart!.Durum != KartDurumu.Kayip;
+        if (Onayla(kayip ? "Kart kayıp olarak işaretlensin mi?" : "Kart bulundu, yeniden açılsın mı?"))
+            IslemYap(s => s.KayipDegistir(_kart!.KartNo, kayip, _vardiyaId!.Value));
     }
 
-    private void KartGoster(Kart? kart, List<Islem> islemler)
+    private void KartiTemizle(string mesaj, Color renk)
+    {
+        _kart = null;
+        _kartPaneli.BackColor = renk;
+        _lblKart.Text = mesaj == "KARTI OKUTUN" ? "Hazır" : "Bu kart sistemde yok, işlem yapılmaz.";
+        _lblBakiye.Text = mesaj;
+        _grid.DataSource = null;
+        DugmeleriAyarla();
+    }
+
+    private void KartGoster(Kart kart, List<Islem> gecmis)
     {
         _kart = kart;
-        _kartNo = kart?.KartNo;
-        _txtKartNo.Text = _kartNo ?? "";
-        _lblBakiye.Text = kart is null ? "-" : $"{kart.Bakiye:N2} TL";
-        _lblKart.Text = kart is null
-            ? "Kart okutun veya yeni kart açın"
-            : $"No: {kart.KartNo}\nTür: {kart.Tur.Metin()}\nSahibi: {kart.SahipAdi ?? "-"}\nDurum: {kart.Durum.Metin()}";
-        _btnKayip.Text = kart?.Durum == KartDurumu.Kayip ? "Yeniden Aktif Et" : "Kayıp Bildir";
+        _kartPaneli.BackColor = kart.Durum switch
+        {
+            KartDurumu.Musteride => Renkler.Yesil,
+            KartDurumu.Kayip => Renkler.Kirmizi,
+            _ => Renkler.Lacivert,
+        };
+        _lblKart.Text = $"Kart {kart.KartNo}  |  {kart.Durum.Metin()}";
+        _lblBakiye.Text = kart.Durum == KartDurumu.Bosta ? "YENİ KART" : $"{kart.Bakiye:N2} TL";
 
-        _grid.DataSource = islemler.Select(i => new IslemSatiri(
-            i.Tarih, i.Tur.Metin(), i.Oyuncak?.Ad ?? "",
-            i.Tur == IslemTuru.Yukleme ? i.Tutar : -i.Tutar, i.SonrakiBakiye)).ToList();
+        // Boştaki kartın önceki müşterisinin geçmişi gösterilmez.
+        _grid.DataSource = kart.Durum == KartDurumu.Bosta ? null : gecmis.Select(i => new IslemSatiri(
+            i.Tarih, i.Tur.Metin(), i.Oyuncak?.Ad ?? "", i.IsaretliTutar, i.SonrakiBakiye)).ToList();
         DugmeleriAyarla();
     }
 
     private void DugmeleriAyarla()
     {
-        bool paraIslemi = _vardiyaId is not null && _kart?.Durum == KartDurumu.Aktif;
-        _btnYukle.Enabled = _btnIade.Enabled = _spnTutar.Enabled = _hazirTutarPaneli.Enabled = paraIslemi;
-        _btnKayip.Enabled = _kart is not null && _kart.Durum != KartDurumu.Kapali;
+        bool bosta = _kart?.Durum == KartDurumu.Bosta;
+        bool musteride = _kart?.Durum == KartDurumu.Musteride;
+        _paraPaneli.Enabled = _btnYukle.Enabled = bosta || musteride;
+        _btnYukle.Text = bosta ? "KARTI VER" : "PARA YÜKLE";
+        _lblTutar.Text = bosta ? $"Müşteriden alınan tutar ({Kart.DepozitoTutari:N0} TL depozito içinde)" : "Yüklenecek tutar";
+        _btnGeriAl.Enabled = musteride && _kart!.Bakiye == 0;
+        _btnIade.Enabled = musteride && _kart!.Bakiye > 0;
+        _btnKayip.Enabled = musteride || _kart?.Durum == KartDurumu.Kayip;
+        _btnKayip.Text = _kart?.Durum == KartDurumu.Kayip ? "Kart Bulundu" : "Kayıp Bildir";
     }
 
     // ---------- Ekran düzeni ----------
 
-    private Control UstPanel()
+    private Control Icerik()
     {
-        var panel = new TableLayoutPanel
+        var ust = new TableLayoutPanel
         {
-            Dock = DockStyle.Top, AutoSize = true, ColumnCount = 7, Padding = new Padding(16, 10, 16, 10),
+            Dock = DockStyle.Top, Height = 64, ColumnCount = 2, BackColor = Renkler.Lacivert, Padding = new Padding(16, 0, 12, 0),
         };
-        panel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        for (int i = 0; i < 6; i++)
-            panel.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        ust.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        ust.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        ust.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        SimpleButton kapat = RenkliDugme("btnVardiyaKapat", "Vardiyayı Kapat", VardiyaKapat, new Size(170, 40), Renkler.Turuncu);
+        _lblGise.Anchor = AnchorStyles.Left;
+        kapat.Anchor = AnchorStyles.Right;
+        ust.Controls.Add(_lblGise);
+        ust.Controls.Add(kapat);
 
-        LabelControl personel = Etiket("lblPersonel", 12F, FontStyle.Bold);
-        personel.Text = $"{_personel.AdSoyad} ({_personel.Rol.Metin()})";
-        personel.Anchor = _lblVardiya.Anchor = AnchorStyles.Left;
-        _lblVardiya.Margin = new Padding(3, 3, 16, 3);
-        panel.Controls.Add(personel);
-        panel.Controls.Add(_lblVardiya);
-        panel.Controls.Add(_btnVardiya);
-        panel.Controls.Add(Dugme("btnTurnike", "Turnike", TurnikeAc, 110));
+        var grup = new GroupControl { Text = "Bu müşterinin işlemleri", Dock = DockStyle.Fill };
+        grup.Controls.Add(_grid);
+        GridView gorunum = ListeGorunumu(_grid);
+        SutunEkle(gorunum, nameof(IslemSatiri.Tarih), "Saat", 80, FormatType.DateTime, "HH:mm");
+        SutunEkle(gorunum, nameof(IslemSatiri.Islem), "İşlem", 140);
+        SutunEkle(gorunum, nameof(IslemSatiri.Oyuncak), "Oyuncak", 140);
+        SutunEkle(gorunum, nameof(IslemSatiri.Tutar), "Tutar (TL)", 100, FormatType.Numeric, "n2");
+        SutunEkle(gorunum, nameof(IslemSatiri.Kalan), "Kalan (TL)", 100, FormatType.Numeric, "n2");
 
-        if (_personel.Rol == PersonelRolu.Yonetici)
-        {
-            panel.Controls.Add(Dugme("btnOyuncaklar", "Oyuncaklar", () => PencereAc(new OyuncakYonetimFormu(_veritabani)), 110));
-            panel.Controls.Add(Dugme("btnPersonel", "Personel", () => PencereAc(new PersonelYonetimFormu(_veritabani, _personel)), 100));
-            panel.Controls.Add(Dugme("btnRaporlar", "Raporlar", () => PencereAc(new RaporFormu(_veritabani)), 100));
-        }
+        var panel = new Panel { Dock = DockStyle.Fill };
+        panel.Controls.Add(grup);
+        panel.Controls.Add(SolPanel());
+        panel.Controls.Add(ust);
         return panel;
     }
 
-    private Control KartPaneli()
+    private Control SolPanel()
     {
-        var grup = new GroupControl { Text = "Kart", Dock = DockStyle.Left, Width = 440 };
-        var dikey = new FlowLayoutPanel
+        var sol = new FlowLayoutPanel
         {
-            Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false,
-            Padding = new Padding(12), AutoScroll = true,
+            Dock = DockStyle.Left, Width = SolGenislik + 40, FlowDirection = FlowDirection.TopDown,
+            WrapContents = false, AutoScroll = true, Padding = new Padding(16, 12, 0, 0),
         };
+        LabelControl baslik = Etiket("lblOkut", 11F);
+        baslik.Text = "Kartı okuyucuya koyun veya numarasını yazıp Enter'a basın";
+        BuyukYazi(_txtKartNo, 18F);
+        BuyukYazi(_spnTutar, 18F);
+        _spnTutar.Width = SolGenislik;
 
-        FlowLayoutPanel arama = Satir();
-        _txtKartNo.Properties.NullValuePrompt = "Kart numarası";
-        _txtKartNo.Margin = new Padding(3, 8, 3, 3);
-        arama.Controls.Add(_txtKartNo);
-        arama.Controls.Add(Dugme("btnBul", "Bul", () => KartBul(_txtKartNo.Text), 70));
-        arama.Controls.Add(Dugme("btnKartAc", "Yeni Kart", KartAc, 110));
+        _lblKart.Location = new Point(18, 14);
+        _lblBakiye.Location = new Point(16, 48);
+        _kartPaneli.Controls.Add(_lblKart);
+        _kartPaneli.Controls.Add(_lblBakiye);
+        _kartPaneli.Margin = new Padding(3, 8, 3, 10);
 
+        FlowLayoutPanel tutarlar = Satir();
         foreach (int tutar in HazirTutarlar)
-            _hazirTutarPaneli.Controls.Add(Dugme($"btn{tutar}", $"{tutar} TL", () => _spnTutar.Value = tutar, 88));
+            tutarlar.Controls.Add(RenkliDugme($"btn{tutar}", $"{tutar}", () => _spnTutar.Value = tutar, new Size(94, 46), Renkler.Mor, 13F));
 
-        FlowLayoutPanel paraDugmeleri = Satir();
-        paraDugmeleri.Controls.Add(_btnYukle);
-        paraDugmeleri.Controls.Add(_btnIade);
+        FlowLayoutPanel odeme = Satir();
+        _chkNakit.Checked = true;
+        odeme.Controls.Add(_chkNakit);
+        odeme.Controls.Add(_chkBanka);
+        _paraPaneli.Controls.AddRange(new Control[] { _lblTutar, _spnTutar, tutarlar, odeme });
 
-        LabelControl tutarBasligi = Etiket("lblTutar", 10F);
-        tutarBasligi.Text = "Tutar (TL)";
-        tutarBasligi.Margin = new Padding(3, 16, 3, 3);
-        _spnTutar.Width = 190;
-        _lblBakiye.Margin = new Padding(3, 12, 3, 12);
+        FlowLayoutPanel alt = Satir();
+        alt.Margin = new Padding(0, 8, 0, 0);
+        alt.Controls.AddRange(new Control[] { _btnGeriAl, _btnIade, _btnKayip });
 
-        dikey.Controls.AddRange(new Control[]
-        {
-            arama, _lblBakiye, _lblKart, tutarBasligi, _spnTutar, _hazirTutarPaneli, paraDugmeleri, _btnKayip,
-        });
-        grup.Controls.Add(dikey);
-        return grup;
+        sol.Controls.AddRange(new Control[] { baslik, _txtKartNo, _kartPaneli, _paraPaneli, _btnYukle, alt });
+        return sol;
     }
 
-    private Control IslemPaneli()
+    private void PerdeyiKur()
     {
-        GridView gorunum = ListeGorunumu(_grid);
-        SutunEkle(gorunum, nameof(IslemSatiri.Tarih), "Tarih", 150, FormatType.DateTime, "dd.MM.yyyy HH:mm");
-        SutunEkle(gorunum, nameof(IslemSatiri.Islem), "İşlem", 100);
-        SutunEkle(gorunum, nameof(IslemSatiri.Oyuncak), "Oyuncak", 150);
-        SutunEkle(gorunum, nameof(IslemSatiri.Tutar), "Tutar (TL)", 110, FormatType.Numeric, "n2");
-        SutunEkle(gorunum, nameof(IslemSatiri.Bakiye), "Kalan (TL)", 110, FormatType.Numeric, "n2");
+        _perde.RowStyles.Add(new RowStyle(SizeType.Percent, 50));
+        for (int i = 0; i < 3; i++) _perde.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        _perde.RowStyles.Add(new RowStyle(SizeType.Percent, 50));
+        _perde.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
 
-        var grup = new GroupControl { Text = "Kart İşlemleri", Dock = DockStyle.Fill };
-        grup.Controls.Add(_grid);
-        return grup;
+        int satir = 1;
+        foreach (Control kontrol in new Control[] { _lblPerde, _lblPerdeAlt, _btnVardiyaAc })
+        {
+            kontrol.Anchor = AnchorStyles.None;
+            kontrol.Margin = new Padding(12);
+            _perde.Controls.Add(kontrol, 0, satir++);
+        }
     }
+
+    private static CheckButton OdemeDugmesi(string ad, string metin)
+    {
+        var dugme = new CheckButton { Name = ad, Text = metin, GroupIndex = 1, Size = new Size(244, 44) };
+        dugme.Appearance.Font = new Font("Segoe UI", 11F, FontStyle.Bold);
+        dugme.AppearancePressed.BackColor = Renkler.Lacivert;
+        dugme.AppearancePressed.ForeColor = Color.White;
+        return dugme;
+    }
+
+    private static void BuyukYazi(TextEdit kutu, float boyut)
+        => kutu.Properties.Appearance.Font = new Font("Segoe UI", boyut, FontStyle.Bold);
 }

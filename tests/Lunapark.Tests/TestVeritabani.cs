@@ -19,7 +19,9 @@ public sealed class TestVeritabani : IDisposable
 
         using IVeriOturumu o = Veri.OturumAc();
         PersonelId = new PersonelServisi(o).Ekle("Test Görevlisi", "gise1", Sifre, PersonelRolu.Gise).Id;
-        VardiyaId = new VardiyaServisi(o).Ac(PersonelId, 500m).Id;
+        YoneticiId = new PersonelServisi(o).Ekle("Test Yönetici", "mudur", Sifre, PersonelRolu.Yonetici).Id;
+        GiseId = new GiseServisi(o).Ekle("Gişe 1").Id;
+        VardiyaId = new VardiyaServisi(o).Ac(PersonelId, GiseId, 500m).Id;
         var oyuncak = new Oyuncak("Dönme Dolap", 100m);
         o.Oyuncaklar.Ekle(oyuncak);
         o.Kaydet();
@@ -28,6 +30,8 @@ public sealed class TestVeritabani : IDisposable
 
     public Veritabani Veri { get; }
     public int PersonelId { get; }
+    public int YoneticiId { get; }
+    public int GiseId { get; }
     public int VardiyaId { get; }
     public int OyuncakId { get; }
 
@@ -37,13 +41,17 @@ public sealed class TestVeritabani : IDisposable
         return adim(o);
     }
 
-    public string KartAc(KartTuru tur, decimal bakiye) => Calistir(o =>
+    public void Yap(Action<IVeriOturumu> adim) => Calistir(o => { adim(o); return 0; });
+
+    /// <summary>Yeni kart tanıtıp depozitosuyla birlikte müşteriye verir.</summary>
+    public string KartVer(decimal bakiye, OdemeTuru odeme = OdemeTuru.Nakit, string no = "1001")
     {
-        var servis = new KartServisi(o);
-        string no = servis.KartAc(tur).KartNo;
-        if (bakiye > 0) servis.Yukle(no, bakiye, VardiyaId);
+        Yap(o => new KartServisi(o).Tanit(no));
+        Yap(o => new KartServisi(o).MusteriyeVer(no, bakiye + 20, odeme, VardiyaId));
         return no;
-    });
+    }
+
+    public decimal Bakiye(string no) => Calistir(o => new KartServisi(o).Getir(no).Bakiye);
 
     public void Dispose()
     {

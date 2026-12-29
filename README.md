@@ -1,20 +1,18 @@
 # Lunapark Kart ve Gişe Yönetim Sistemi
 
-Lunaparklarda kullanılan ön ödemeli kart sisteminin masaüstü uygulaması. Ziyaretçi gişeden kart alır,
-karta para yükler ve oyuncaklara kartını okutarak biner.
+Lunaparklarda kullanılan ön ödemeli kart sisteminin masaüstü uygulaması. Gişede karta para yüklenir,
+oyuncağın başındaki el terminalinde karttan para düşer, yönetici hepsini canlı izler.
 
 > Geliştirme sürüyor. Yapay zeka asistanı ve kurulum dosyası dışındaki bölümler çalışıyor.
 
-## Hazır olanlar
+## Ekranlar
 
-- Standart, öğrenci (%20) ve VIP (%30) kart; her türün ücret hesabı farklı
-- Gişe ekranı: kart açma, para yükleme, iade, kayıp bildirimi ve işlem geçmişi
-- Turnike ekranı: kart okutma, türüne göre ücret düşme
-- Oyuncak yönetimi (yalnızca yönetici): ekleme, listeleme, düzenleme, silme
-- Personel yönetimi (yalnızca yönetici): ekleme, şifre sıfırlama, pasif/aktif yapma
-- Günlük ciro, oyuncak geliri ve vardiya raporları; PDF olarak kaydetme
-- Vardiya açma/kapama ve kasa farkı hesabı
-- İlk kurulumda yönetici hesabı oluşturma ve şifreli personel girişi
+- **Gişe:** Kart okutma, 20 TL depozitoyla kart verme, nakit veya banka kartıyla para yükleme, bakiyesi biten
+  kartı geri alma, vardiya ve kasa sayımı. Tanınmayan karta işlem yapılmaz. Kartta kalan para yalnızca
+  yönetici onayı ve nedeniyle iade edilir.
+- **El terminali:** Oyuncak bir kez seçilir, okutulan her karttan o oyuncağın fiyatı düşer.
+- **Yönetici:** Bütün yükleme ve harcamalar canlı görünür. Şüpheli gişe veya oyuncak uzaktan kilitlenir.
+  Oyuncak, kart ve personel yönetimi ile PDF raporlar buradadır.
 
 ## Yapılacaklar
 
@@ -29,18 +27,20 @@ C# / .NET 10, Windows Forms, DevExpress WinForms 26.2, SQLite, Entity Framework 
 
 | Proje | Görevi |
 |---|---|
-| `src/Lunapark.Core` | Sınıflar, iş kuralları, arayüzler (interface) |
+| `src/Lunapark.Core` | Sınıflar, iş kuralları, raporlar, arayüzler (interface) |
 | `src/Lunapark.Data` | Entity Framework Core ile veri erişimi |
 | `src/Lunapark.UI` | Windows Forms + DevExpress ekranları |
 | `tests/Lunapark.Tests` | Otomatik testler |
 
 ## Çalıştırma
 
-.NET 10 SDK ve DevExpress lisans anahtarı (deneme sürümü olabilir) gerekir. Anahtar `%AppData%\DevExpress` klasörüne konur,
-repoya yüklenmez. İlk açılışta uygulama yönetici hesabı oluşturmanızı ister.
+.NET 10 SDK ve DevExpress lisans anahtarı (deneme sürümü olabilir) gerekir. Anahtar `%AppData%\DevExpress`
+klasörüne konur, repoya yüklenmez. İlk açılışta uygulama yönetici hesabı oluşturmanızı ister.
 
 ```
 dotnet build
 dotnet test
 dotnet run --project src/Lunapark.UI
 ```
+
+`DemoBaslat.cmd` iki giriş penceresini ve el terminalini birlikte açar.

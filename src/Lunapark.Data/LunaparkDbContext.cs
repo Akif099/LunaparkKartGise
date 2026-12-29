@@ -12,6 +12,8 @@ public class LunaparkDbContext : DbContext
     public DbSet<Islem> Islemler => Set<Islem>();
     public DbSet<Personel> Personeller => Set<Personel>();
     public DbSet<Vardiya> Vardiyalar => Set<Vardiya>();
+    public DbSet<Gise> Giseler => Set<Gise>();
+    public DbSet<KilitKaydi> KilitKayitlari => Set<KilitKaydi>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder ayar)
     {
@@ -19,6 +21,7 @@ public class LunaparkDbContext : DbContext
         ayar.Properties<KartDurumu>().HaveConversion<string>();
         ayar.Properties<OyuncakDurumu>().HaveConversion<string>();
         ayar.Properties<IslemTuru>().HaveConversion<string>();
+        ayar.Properties<OdemeTuru>().HaveConversion<string>();
         ayar.Properties<PersonelRolu>().HaveConversion<string>();
     }
 
@@ -26,21 +29,13 @@ public class LunaparkDbContext : DbContext
     {
         model.Entity<Kart>(k =>
         {
-            k.Ignore(x => x.Tur);
             k.HasIndex(x => x.KartNo).IsUnique();
-            k.Property(x => x.SahipAdi).HasMaxLength(100);
 
             // Aynı kart iki yerde aynı anda kullanılırsa ikinci kayıt reddedilir.
             k.Property(x => x.Bakiye).IsConcurrencyToken();
             k.Property(x => x.Durum).IsConcurrencyToken();
 
-            // Üç kart sınıfı tek tabloda tutulur, türü KartTuru sütunu belirler.
-            k.HasDiscriminator<string>("KartTuru")
-                .HasValue<StandartKart>(nameof(KartTuru.Standart))
-                .HasValue<OgrenciKart>(nameof(KartTuru.Ogrenci))
-                .HasValue<VipKart>(nameof(KartTuru.Vip));
-
-            k.HasMany(x => x.Islemler).WithOne()
+            k.HasMany(x => x.Islemler).WithOne(i => i.Kart)
                 .HasForeignKey(i => i.KartId).OnDelete(DeleteBehavior.Restrict);
         });
 
@@ -50,19 +45,27 @@ public class LunaparkDbContext : DbContext
                 .HasForeignKey(x => x.VardiyaId).OnDelete(DeleteBehavior.Restrict);
             i.HasOne(x => x.Oyuncak).WithMany()
                 .HasForeignKey(x => x.OyuncakId).OnDelete(DeleteBehavior.Restrict);
+            i.HasOne(x => x.Onaylayan).WithMany()
+                .HasForeignKey(x => x.OnaylayanId).OnDelete(DeleteBehavior.Restrict);
             i.HasIndex(x => x.Tarih);
         });
 
+        model.Entity<Gise>().HasIndex(x => x.Ad).IsUnique();
         model.Entity<Oyuncak>().HasIndex(x => x.Ad).IsUnique();
         model.Entity<Personel>().HasIndex(x => x.KullaniciAdi).IsUnique();
+        model.Entity<KilitKaydi>().HasOne(x => x.Personel).WithMany()
+            .HasForeignKey(x => x.PersonelId).OnDelete(DeleteBehavior.Restrict);
 
         model.Entity<Vardiya>(v =>
         {
             v.HasOne(x => x.Personel).WithMany()
                 .HasForeignKey(x => x.PersonelId).OnDelete(DeleteBehavior.Restrict);
+            v.HasOne(x => x.Gise).WithMany()
+                .HasForeignKey(x => x.GiseId).OnDelete(DeleteBehavior.Restrict);
 
-            // Bir personelin aynı anda tek açık vardiyası olabilir.
+            // Bir personelin ve bir gişenin aynı anda tek açık vardiyası olabilir.
             v.HasIndex(x => x.PersonelId).IsUnique().HasFilter("KapanisZamani IS NULL");
+            v.HasIndex(x => x.GiseId).IsUnique().HasFilter("KapanisZamani IS NULL");
         });
     }
 }

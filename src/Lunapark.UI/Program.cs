@@ -2,6 +2,7 @@ using System.Globalization;
 using DevExpress.LookAndFeel;
 using DevExpress.XtraEditors;
 using Lunapark.Core.Servisler;
+using Lunapark.Core.Varliklar;
 using Lunapark.Data;
 using Lunapark.UI.Formlar;
 
@@ -21,10 +22,11 @@ internal static class Program
 
         try
         {
-            // İstenirse veritabanı yolu ilk parametre olarak verilebilir.
-            var veritabani = new Veritabani(args.Length > 0 ? args[0] : VarsayilanYol());
+            // Parametreler: [veritabanı yolu] [--terminal]
+            string? yol = args.FirstOrDefault(a => !a.StartsWith("--"));
+            var veritabani = new Veritabani(yol ?? VarsayilanYol());
             veritabani.Hazirla();
-            Calistir(veritabani);
+            Calistir(veritabani, args.Contains("--terminal"));
         }
         catch (Exception hata)
         {
@@ -33,7 +35,7 @@ internal static class Program
         }
     }
 
-    private static void Calistir(Veritabani veritabani)
+    private static void Calistir(Veritabani veritabani, bool terminal)
     {
         bool ilkKurulum;
         using (var oturum = veritabani.OturumAc())
@@ -45,12 +47,27 @@ internal static class Program
             if (kurulum.ShowDialog() != DialogResult.OK) return;
         }
 
+        if (terminal)
+        {
+            Application.Run(new TerminalFormu(veritabani));
+            return;
+        }
+
         using var giris = new GirisFormu(veritabani);
         if (giris.ShowDialog() == DialogResult.OK)
-            Application.Run(new GiseFormu(veritabani, giris.GirisYapan!));
+            Application.Run(AnaEkran(veritabani, giris));
+    }
+
+    /// <summary>Kim girdiyse ona ait ana ekranı seçer.</summary>
+    private static TemelForm AnaEkran(Veritabani veritabani, GirisFormu giris)
+    {
+        if (giris.TerminalIstendi) return new TerminalFormu(veritabani);
+        return giris.GirisYapan!.Rol == PersonelRolu.Yonetici
+            ? new YoneticiFormu(veritabani, giris.GirisYapan)
+            : new GiseFormu(veritabani, giris.GirisYapan);
     }
 
     private static string VarsayilanYol() => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "LunaparkKartGise", "lunapark.db");
+        "LunaparkKartGise", "lunapark-gise.db");
 }

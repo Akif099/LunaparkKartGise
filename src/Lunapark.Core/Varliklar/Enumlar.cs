@@ -1,11 +1,11 @@
 namespace Lunapark.Core.Varliklar;
 
-public enum KartTuru { Standart, Ogrenci, Vip }
-
-public enum KartDurumu { Aktif, Kayip, Kapali }
+public enum KartDurumu { Bosta, Musteride, Kayip }
 
 public enum OyuncakDurumu { Acik, Bakimda, Kapali }
 
-public enum IslemTuru { Yukleme, Harcama, Iade }
+public enum IslemTuru { Depozito, Yukleme, Harcama, DepozitoIadesi, BakiyeIadesi }
+
+public enum OdemeTuru { Nakit, BankaKarti }
 
 public enum PersonelRolu { Gise, Yonetici }

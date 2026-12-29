@@ -48,6 +48,12 @@ public class Personel : TemelVarlik
             OzetCikar(sifre, Convert.FromBase64String(SifreTuzu)),
             Convert.FromBase64String(SifreOzeti));
 
+    public void YoneticiOlmali()
+    {
+        if (Rol != PersonelRolu.Yonetici || !Aktif)
+            throw new GecersizIslemException("Bu işlem için yönetici onayı gerekir.");
+    }
+
     public void PasifYap() => Aktif = false;
     public void AktifYap() => Aktif = true;
 

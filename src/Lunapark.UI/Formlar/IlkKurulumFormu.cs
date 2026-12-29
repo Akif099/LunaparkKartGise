@@ -8,6 +8,7 @@ namespace Lunapark.UI.Formlar;
 /// <summary>Uygulama ilk açıldığında yönetici hesabını oluşturur; hazır şifre kullanılmaz.</summary>
 public class IlkKurulumFormu : DiyalogFormu
 {
+    private readonly CheckEdit _ornek;
     private readonly TextEdit _adSoyad, _kullaniciAdi, _sifre, _sifreTekrar;
 
     public IlkKurulumFormu(Veritabani veritabani)
@@ -17,6 +18,10 @@ public class IlkKurulumFormu : DiyalogFormu
         _kullaniciAdi = AlanEkle("Kullanıcı adı", new TextEdit { Name = "txtKullaniciAdi" });
         _sifre = AlanEkle("Şifre (en az 6 karakter)", SifreKutusu("txtSifre"));
         _sifreTekrar = AlanEkle("Şifre tekrar", SifreKutusu("txtSifreTekrar"));
+        _ornek = AlanEkle("Örnek veriler", new CheckEdit
+        {
+            Name = "chkOrnek", Text = "2 gişe, 4 oyuncak, 20 kart ekle", Checked = true,
+        });
     }
 
     protected override bool Tamamla()
@@ -26,7 +31,10 @@ public class IlkKurulumFormu : DiyalogFormu
             Uyar("Şifreler birbirinden farklı.");
             return false;
         }
-        return Dene(o => new PersonelServisi(o)
-            .Ekle(_adSoyad.Text, _kullaniciAdi.Text, _sifre.Text, PersonelRolu.Yonetici));
+        return Dene(o =>
+        {
+            new PersonelServisi(o).Ekle(_adSoyad.Text, _kullaniciAdi.Text, _sifre.Text, PersonelRolu.Yonetici);
+            if (_ornek.Checked) OrnekVeri.Ekle(o);
+        });
     }
 }

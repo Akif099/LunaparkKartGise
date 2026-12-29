@@ -2,17 +2,13 @@ using Lunapark.Core.Istisnalar;
 
 namespace Lunapark.Core.Varliklar;
 
-public class Oyuncak : TemelVarlik
+public class Oyuncak : KilitlenebilirVarlik
 {
-    private Oyuncak() { Ad = ""; } // EF Core için
+    private Oyuncak() { } // EF Core için
 
-    public Oyuncak(string ad, decimal fiyat, int minBoyCm = 0)
-    {
-        Ad = "";
-        Guncelle(ad, fiyat, minBoyCm);
-    }
+    public Oyuncak(string ad, decimal fiyat, int minBoyCm = 0) => Guncelle(ad, fiyat, minBoyCm);
 
-    public string Ad { get; private set; }
+    public override string TurAdi => "Oyuncak";
     public decimal Fiyat { get; private set; }
 
     /// <summary>Boy sınırı (cm). 0 ise sınır yoktur.</summary>
@@ -21,13 +17,12 @@ public class Oyuncak : TemelVarlik
 
     public void Guncelle(string ad, decimal fiyat, int minBoyCm)
     {
-        if (string.IsNullOrWhiteSpace(ad))
-            throw new GecersizIslemException("Oyuncak adı boş olamaz.");
+        ad = AdDogrula(ad);
         Para.Dogrula(fiyat);
         if (minBoyCm is < 0 or > 250)
             throw new GecersizIslemException("Boy sınırı 0 ile 250 cm arasında olmalıdır.");
 
-        Ad = ad.Trim();
+        Ad = ad;
         Fiyat = fiyat;
         MinBoyCm = minBoyCm;
     }
@@ -36,6 +31,7 @@ public class Oyuncak : TemelVarlik
 
     public void AcikOlmali()
     {
+        KilitliOlmamali();
         if (Durum != OyuncakDurumu.Acik)
             throw new OyuncakKapaliException(Ad, Durum);
     }

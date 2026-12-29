@@ -34,5 +34,7 @@ public abstract class Rapor
     protected static decimal Topla(IEnumerable<Islem> islemler, IslemTuru tur)
         => islemler.Where(i => i.Tur == tur).Sum(i => i.Tutar);
 
+    protected static string Zaman(DateTime tarih) => $"{tarih:dd.MM.yyyy HH:mm}";
+
     public override string ToString() => Ad;
 }

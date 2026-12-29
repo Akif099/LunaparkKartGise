@@ -3,103 +3,119 @@ using Lunapark.Core.Istisnalar;
 namespace Lunapark.Core.Varliklar;
 
 /// <summary>
-/// Bütün kart türlerinin ortak davranışı. Bakiye dışarıdan değiştirilemez;
-/// yalnızca Yukle, Harca ve IadeEt metotlarıyla değişir ve her değişiklik bir Islem üretir.
+/// Lunaparkın elindeki fiziksel kart. Boşta durur, depozito karşılığı müşteriye verilir,
+/// bakiyesi bitince geri alınıp başka müşteriye yeniden verilebilir.
+/// Bakiye yalnızca buradaki metotlarla değişir ve her değişiklik bir Islem üretir.
 /// </summary>
-public abstract class Kart : TemelVarlik
+public class Kart : TemelVarlik
 {
+    public const decimal DepozitoTutari = 20m;
+
     private readonly List<Islem> _islemler = new();
 
-    protected Kart(string kartNo, string? sahipAdi)
+    private Kart() { KartNo = ""; } // EF Core için
+
+    public Kart(string kartNo)
     {
         if (string.IsNullOrWhiteSpace(kartNo))
             throw new GecersizIslemException("Kart numarası boş olamaz.");
-
         KartNo = kartNo.Trim();
-        SahipAdi = string.IsNullOrWhiteSpace(sahipAdi) ? null : sahipAdi.Trim();
     }
 
     public string KartNo { get; private set; }
-    public string? SahipAdi { get; private set; }
     public decimal Bakiye { get; private set; }
-    public KartDurumu Durum { get; private set; } = KartDurumu.Aktif;
-    public DateTime AcilisTarihi { get; private set; } = DateTime.Now;
+    public KartDurumu Durum { get; private set; } = KartDurumu.Bosta;
+
+    /// <summary>Kart her yeni müşteriye verildiğinde artar; müşterilerin geçmişi böylece ayrılır.</summary>
+    public int KullanimNo { get; private set; }
     public IReadOnlyCollection<Islem> Islemler => _islemler;
 
-    public abstract KartTuru Tur { get; }
-
-    /// <summary>Oyuncağın liste fiyatından bu kartın ödeyeceği ücreti hesaplar.</summary>
-    public abstract decimal UcretHesapla(decimal listeFiyati);
-
-    public Islem Yukle(decimal tutar, Vardiya vardiya)
+    public Islem MusteriyeVer(Odeme odeme, Vardiya vardiya)
     {
-        AktifOlmali();
+        vardiya.IslemeHazirOlmali();
+        if (Durum != KartDurumu.Bosta) throw new KartKullanilamazException(KartNo, Durum);
+
+        Durum = KartDurumu.Musteride;
+        KullanimNo++;
+        return Ekle(new Islem(this, IslemTuru.Depozito, DepozitoTutari, odeme.KasayaGiren(DepozitoTutari))
+        {
+            Vardiya = vardiya, OdemeTuru = odeme.Tur,
+        });
+    }
+
+    public Islem Yukle(decimal tutar, Odeme odeme, Vardiya vardiya)
+    {
+        vardiya.IslemeHazirOlmali();
+        MusterideOlmali();
         Para.Dogrula(tutar);
-        vardiya.AcikOlmali();
 
         Bakiye += tutar;
-        return IslemEkle(new Islem(IslemTuru.Yukleme, tutar, Bakiye, vardiya, null));
+        return Ekle(new Islem(this, IslemTuru.Yukleme, tutar, odeme.KasayaGiren(tutar))
+        {
+            Vardiya = vardiya, OdemeTuru = odeme.Tur,
+        });
     }
 
     public Islem Harca(Oyuncak oyuncak)
     {
-        AktifOlmali();
         oyuncak.AcikOlmali();
+        MusterideOlmali();
+        if (Bakiye < oyuncak.Fiyat) throw new YetersizBakiyeException(Bakiye, oyuncak.Fiyat);
 
-        decimal ucret = UcretHesapla(oyuncak.Fiyat);
-        BakiyeYetmeli(ucret);
-
-        Bakiye -= ucret;
-        return IslemEkle(new Islem(IslemTuru.Harcama, ucret, Bakiye, null, oyuncak));
+        Bakiye -= oyuncak.Fiyat;
+        return Ekle(new Islem(this, IslemTuru.Harcama, oyuncak.Fiyat, 0) { Oyuncak = oyuncak });
     }
 
-    public Islem IadeEt(decimal tutar, Vardiya vardiya)
+    /// <summary>Bakiyesi biten kartı geri alır, müşteriye depozitosunu nakit verir.</summary>
+    public Islem GeriAl(Vardiya vardiya)
     {
-        AktifOlmali();
-        Para.Dogrula(tutar);
-        vardiya.AcikOlmali();
-        BakiyeYetmeli(tutar);
+        vardiya.IslemeHazirOlmali();
+        MusterideOlmali();
+        if (Bakiye > 0)
+            throw new GecersizIslemException($"Kartta {Bakiye:N2} TL var. Kart ancak bakiye bitince geri alınır.");
 
-        Bakiye -= tutar;
-        return IslemEkle(new Islem(IslemTuru.Iade, tutar, Bakiye, vardiya, null));
+        Durum = KartDurumu.Bosta;
+        return Ekle(new Islem(this, IslemTuru.DepozitoIadesi, DepozitoTutari, -DepozitoTutari) { Vardiya = vardiya });
+    }
+
+    /// <summary>Kalan paranın istisnai olarak geri verilmesi. Yönetici onayı ve neden zorunludur.</summary>
+    public Islem KalanParayiIadeEt(Vardiya vardiya, Personel onaylayan, string neden)
+    {
+        vardiya.IslemeHazirOlmali();
+        MusterideOlmali();
+        onaylayan.YoneticiOlmali();
+        if (Bakiye <= 0) throw new GecersizIslemException("Kartta iade edilecek para yok.");
+        if (string.IsNullOrWhiteSpace(neden)) throw new GecersizIslemException("İade nedenini yazın.");
+
+        decimal tutar = Bakiye;
+        Bakiye = 0;
+        return Ekle(new Islem(this, IslemTuru.BakiyeIadesi, tutar, -tutar)
+        {
+            Vardiya = vardiya, Onaylayan = onaylayan, Aciklama = neden.Trim(),
+        });
     }
 
     public void KayipBildir()
     {
-        AktifOlmali();
+        MusterideOlmali();
         Durum = KartDurumu.Kayip;
     }
 
-    public void YenidenAktifEt()
+    public void Bulundu()
     {
         if (Durum != KartDurumu.Kayip)
-            throw new GecersizIslemException("Yalnızca kayıp bildirilen kart yeniden açılabilir.");
-        Durum = KartDurumu.Aktif;
+            throw new GecersizIslemException("Bu kart kayıp olarak işaretli değil.");
+        Durum = KartDurumu.Musteride;
     }
 
-    public void Kapat()
+    public override string ToString() => $"{KartNo} - {Bakiye:N2} TL";
+
+    private void MusterideOlmali()
     {
-        AktifOlmali();
-        if (Bakiye > 0)
-            throw new GecersizIslemException($"Kartta {Bakiye:N2} TL var. Önce iade yapın.");
-        Durum = KartDurumu.Kapali;
+        if (Durum != KartDurumu.Musteride) throw new KartKullanilamazException(KartNo, Durum);
     }
 
-    public override string ToString() => $"{KartNo} ({Tur.Metin()}) - {Bakiye:N2} TL";
-
-    private void AktifOlmali()
-    {
-        if (Durum != KartDurumu.Aktif)
-            throw new KartKullanilamazException(KartNo, Durum);
-    }
-
-    private void BakiyeYetmeli(decimal gereken)
-    {
-        if (Bakiye < gereken)
-            throw new YetersizBakiyeException(Bakiye, gereken);
-    }
-
-    private Islem IslemEkle(Islem islem)
+    private Islem Ekle(Islem islem)
     {
         _islemler.Add(islem);
         return islem;

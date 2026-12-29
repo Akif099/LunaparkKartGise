@@ -1,94 +1,107 @@
-using System.Security.Cryptography;
 using Lunapark.Core.Arayuzler;
 using Lunapark.Core.Istisnalar;
 using Lunapark.Core.Varliklar;
 
 namespace Lunapark.Core.Servisler;
 
-/// <summary>Gişe ve turnikedeki kart işlemleri.</summary>
+/// <summary>Kart tanıtma, gişe ve el terminali işlemleri.</summary>
 public class KartServisi
 {
-    // Yeni bir kart türü eklemek için buraya tek satır eklemek yeterlidir.
-    private static readonly Dictionary<KartTuru, Func<string, string?, Kart>> KartUreticileri = new()
-    {
-        [KartTuru.Standart] = (no, sahip) => new StandartKart(no, sahip),
-        [KartTuru.Ogrenci] = (no, sahip) => new OgrenciKart(no, sahip),
-        [KartTuru.Vip] = (no, sahip) => new VipKart(no, sahip),
-    };
-
     private readonly IVeriOturumu _veri;
 
     public KartServisi(IVeriOturumu veri) => _veri = veri;
 
-    public Kart KartAc(KartTuru tur, string? sahipAdi = null)
+    // ---------- Yönetici ----------
+
+    public List<Kart> Listele() => _veri.Kartlar.Listele().OrderBy(k => k.KartNo.Length).ThenBy(k => k.KartNo).ToList();
+
+    /// <summary>Üzerinde kodu yazılı kartı sisteme tanıtır. Tanıtılmayan kart hiçbir yerde çalışmaz.</summary>
+    public Kart Tanit(string kartNo)
     {
-        Kart kart = KartUreticileri[tur](YeniKartNo(), sahipAdi);
+        var kart = new Kart(kartNo);
+        if (_veri.Kartlar.VarMi(k => k.KartNo == kart.KartNo))
+            throw new GecersizIslemException($"{kart.KartNo} numaralı kart zaten tanıtılmış.");
         _veri.Kartlar.Ekle(kart);
         _veri.Kaydet();
         return kart;
     }
 
-    public Kart KartGetir(string kartNo)
+    public void Sil(string kartNo)
+    {
+        Kart kart = Getir(kartNo);
+        if (_veri.Islemler.VarMi(i => i.KartId == kart.Id))
+            throw new GecersizIslemException("Kullanılmış kart silinemez, işlem kayıtları bozulur.");
+        _veri.Kartlar.Sil(kart);
+        _veri.Kaydet();
+    }
+
+    // ---------- Gişe ----------
+
+    public Kart Getir(string kartNo)
     {
         string aranan = kartNo.Trim();
         return _veri.Kartlar.Bul(k => k.KartNo == aranan)
-            ?? throw new KayitBulunamadiException($"{aranan} numaralı kart bulunamadı.");
+            ?? throw new KayitBulunamadiException("Kart tanınmadı.");
     }
 
-    public Islem Yukle(string kartNo, decimal tutar, int vardiyaId)
+    /// <summary>Boştaki kartı verir: alınan paranın 20 TL'si depozito olur, kalanı yüklenir.</summary>
+    public void MusteriyeVer(string kartNo, decimal alinanTutar, OdemeTuru odemeTuru, int vardiyaId)
     {
-        Islem islem = KartGetir(kartNo).Yukle(tutar, VardiyaGetir(vardiyaId));
-        _veri.Kaydet();
-        return islem;
-    }
+        if (alinanTutar < Kart.DepozitoTutari)
+            throw new GecersizIslemException($"Yeni kart için en az {Kart.DepozitoTutari:N0} TL depozito alınmalıdır.");
 
-    public Islem IadeEt(string kartNo, decimal tutar, int vardiyaId)
-    {
-        Islem islem = KartGetir(kartNo).IadeEt(tutar, VardiyaGetir(vardiyaId));
-        _veri.Kaydet();
-        return islem;
-    }
+        Kart kart = Getir(kartNo);
+        Vardiya vardiya = VardiyaGetir(vardiyaId);
+        Odeme odeme = Odeme.Olustur(odemeTuru);
 
-    public Islem TurnikedenGec(string kartNo, int oyuncakId)
-    {
-        Oyuncak oyuncak = _veri.Oyuncaklar.Getir(oyuncakId)
-            ?? throw new KayitBulunamadiException("Oyuncak bulunamadı.");
-        Islem islem = KartGetir(kartNo).Harca(oyuncak);
-        _veri.Kaydet();
-        return islem;
-    }
-
-    public void KayipBildir(string kartNo)
-    {
-        KartGetir(kartNo).KayipBildir();
+        kart.MusteriyeVer(odeme, vardiya);
+        decimal kalan = alinanTutar - Kart.DepozitoTutari;
+        if (kalan > 0) kart.Yukle(kalan, odeme, vardiya);
         _veri.Kaydet();
     }
 
-    public void YenidenAktifEt(string kartNo)
+    public void Yukle(string kartNo, decimal tutar, OdemeTuru odemeTuru, int vardiyaId)
     {
-        KartGetir(kartNo).YenidenAktifEt();
+        Getir(kartNo).Yukle(tutar, Odeme.Olustur(odemeTuru), VardiyaGetir(vardiyaId));
         _veri.Kaydet();
     }
 
-    /// <summary>Kartın işlemlerini yeniden eskiye doğru, oyuncak bilgisiyle getirir.</summary>
-    public List<Islem> Gecmis(int kartId)
+    public void GeriAl(string kartNo, int vardiyaId)
     {
-        // Aynı oturumda yüklenen oyuncakları EF Core işlemlere kendisi bağlar.
-        _veri.Oyuncaklar.Listele();
-        return _veri.Islemler.Listele(i => i.KartId == kartId)
+        Getir(kartNo).GeriAl(VardiyaGetir(vardiyaId));
+        _veri.Kaydet();
+    }
+
+    public void KalanParayiIadeEt(string kartNo, string neden, string yoneticiAdi, string yoneticiSifresi, int vardiyaId)
+    {
+        Personel yonetici = new PersonelServisi(_veri).GirisYap(yoneticiAdi, yoneticiSifresi);
+        Getir(kartNo).KalanParayiIadeEt(VardiyaGetir(vardiyaId), yonetici, neden);
+        _veri.Kaydet();
+    }
+
+    public void KayipDegistir(string kartNo, bool kayip, int vardiyaId)
+    {
+        VardiyaGetir(vardiyaId).IslemeHazirOlmali();
+        Kart kart = Getir(kartNo);
+        if (kayip) kart.KayipBildir();
+        else kart.Bulundu();
+        _veri.Kaydet();
+    }
+
+    /// <summary>Kartın şu anki müşterisine ait işlemler, yeniden eskiye.</summary>
+    public List<Islem> Gecmis(Kart kart)
+        => _veri.Islemler.Listele(i => i.KartId == kart.Id && i.KullanimNo == kart.KullanimNo, nameof(Islem.Oyuncak))
             .OrderByDescending(i => i.Id).ToList();
-    }
 
-    private Vardiya VardiyaGetir(int id)
-        => _veri.Vardiyalar.Getir(id) ?? throw new KayitBulunamadiException("Vardiya bulunamadı.");
+    // ---------- El terminali ----------
 
-    private string YeniKartNo()
+    public Islem OyuncagaBin(string kartNo, int oyuncakId)
     {
-        string no;
-        do
-        {
-            no = RandomNumberGenerator.GetInt32(10_000_000, 100_000_000).ToString();
-        } while (_veri.Kartlar.VarMi(k => k.KartNo == no));
-        return no;
+        Oyuncak oyuncak = new OyuncakServisi(_veri).Getir(oyuncakId);
+        Islem islem = Getir(kartNo).Harca(oyuncak);
+        _veri.Kaydet();
+        return islem;
     }
+
+    private Vardiya VardiyaGetir(int id) => new VardiyaServisi(_veri).Getir(id);
 }

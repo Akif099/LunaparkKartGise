@@ -18,7 +18,7 @@ public class RaporFormu : TemelForm
     // Yeni bir rapor eklemek için sınıfını yazıp bu listeye koymak yeterlidir.
     private static readonly List<Rapor> Raporlar = new()
     {
-        new GunlukCiroRaporu(), new OyuncakGelirRaporu(), new VardiyaRaporu(),
+        new GunlukCiroRaporu(), new OyuncakGelirRaporu(), new VardiyaRaporu(), new ParaIadeRaporu(), new KilitRaporu(),
     };
 
     private readonly ComboBoxEdit _cmbRapor = new() { Name = "cmbRapor", Width = 230 };
@@ -76,6 +76,7 @@ public class RaporFormu : TemelForm
         _grid.DataSource = tablo;
         _gorunum.PopulateColumns();
         foreach (GridColumn sutun in _gorunum.Columns) SutunBicimle(sutun);
+        _gorunum.BestFitColumns();
         _btnPdf.Enabled = tablo!.Rows.Count > 0;
     }
 

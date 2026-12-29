@@ -43,8 +43,8 @@ public class OyuncakTestleri : IDisposable
     [Fact]
     public void Kullanilmis_oyuncak_silinemez()
     {
-        string no = _t.KartAc(KartTuru.Standart, 100m);
-        _t.Calistir(o => new KartServisi(o).TurnikedenGec(no, _t.OyuncakId));
+        string no = _t.KartVer(100m);
+        _t.Calistir(o => new KartServisi(o).OyuncagaBin(no, _t.OyuncakId));
         Assert.Throws<GecersizIslemException>(() =>
             _t.Calistir(o => { new OyuncakServisi(o).Sil(_t.OyuncakId); return 0; }));
     }
@@ -52,10 +52,10 @@ public class OyuncakTestleri : IDisposable
     [Fact]
     public void Fiyat_degisince_eski_islemler_degismez()
     {
-        string no = _t.KartAc(KartTuru.Standart, 500m);
-        _t.Calistir(o => new KartServisi(o).TurnikedenGec(no, _t.OyuncakId));
+        string no = _t.KartVer(500m);
+        _t.Calistir(o => new KartServisi(o).OyuncagaBin(no, _t.OyuncakId));
         _t.Calistir(o => { new OyuncakServisi(o).Guncelle(_t.OyuncakId, "Dönme Dolap", 150m, 0, OyuncakDurumu.Acik); return 0; });
-        _t.Calistir(o => new KartServisi(o).TurnikedenGec(no, _t.OyuncakId));
+        _t.Calistir(o => new KartServisi(o).OyuncagaBin(no, _t.OyuncakId));
 
         decimal[] tutarlar = _t.Calistir(o => o.Islemler.Listele(i => i.Tur == IslemTuru.Harcama))
             .OrderBy(i => i.Id).Select(i => i.Tutar).ToArray();
