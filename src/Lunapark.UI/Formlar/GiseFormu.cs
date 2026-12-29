@@ -36,8 +36,8 @@ public class GiseFormu : TemelForm
     {
         _veritabani = veritabani;
         _personel = personel;
-        ClientSize = new Size(1120, 640);
-        MinimumSize = new Size(980, 600);
+        ClientSize = new Size(1240, 660);
+        MinimumSize = new Size(1180, 620);
 
         _btnVardiya = Dugme("btnVardiya", "Vardiya Aç", VardiyaDugmesi, 150);
         _btnYukle = Dugme("btnYukle", "Para Yükle", ParaYukle, 150);
@@ -174,15 +174,13 @@ public class GiseFormu : TemelForm
 
     private void TurnikeAc()
     {
-        using (var form = new TurnikeFormu(_veritabani))
-            form.ShowDialog(this);
+        PencereAc(new TurnikeFormu(_veritabani));
         if (_kartNo is not null) KartBul(_kartNo); // Turnikede bakiye değişmiş olabilir.
     }
 
-    private void OyuncaklariAc()
+    private void PencereAc(TemelForm form)
     {
-        using var form = new OyuncakYonetimFormu(_veritabani);
-        form.ShowDialog(this);
+        using (form) form.ShowDialog(this);
     }
 
     private void KartGoster(Kart? kart, List<Islem> islemler)
@@ -215,10 +213,10 @@ public class GiseFormu : TemelForm
     {
         var panel = new TableLayoutPanel
         {
-            Dock = DockStyle.Top, AutoSize = true, ColumnCount = 5, Padding = new Padding(16, 10, 16, 10),
+            Dock = DockStyle.Top, AutoSize = true, ColumnCount = 7, Padding = new Padding(16, 10, 16, 10),
         };
         panel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        for (int i = 0; i < 4; i++)
+        for (int i = 0; i < 6; i++)
             panel.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
 
         LabelControl personel = Etiket("lblPersonel", 12F, FontStyle.Bold);
@@ -230,9 +228,12 @@ public class GiseFormu : TemelForm
         panel.Controls.Add(_btnVardiya);
         panel.Controls.Add(Dugme("btnTurnike", "Turnike", TurnikeAc, 110));
 
-        SimpleButton oyuncaklar = Dugme("btnOyuncaklar", "Oyuncaklar", OyuncaklariAc, 120);
-        oyuncaklar.Visible = _personel.Rol == PersonelRolu.Yonetici;
-        panel.Controls.Add(oyuncaklar);
+        if (_personel.Rol == PersonelRolu.Yonetici)
+        {
+            panel.Controls.Add(Dugme("btnOyuncaklar", "Oyuncaklar", () => PencereAc(new OyuncakYonetimFormu(_veritabani)), 110));
+            panel.Controls.Add(Dugme("btnPersonel", "Personel", () => PencereAc(new PersonelYonetimFormu(_veritabani, _personel)), 100));
+            panel.Controls.Add(Dugme("btnRaporlar", "Raporlar", () => PencereAc(new RaporFormu(_veritabani)), 100));
+        }
         return panel;
     }
 
