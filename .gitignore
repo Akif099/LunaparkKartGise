@@ -488,3 +488,7 @@ $RECYCLE.BIN/
 appsettings.Local.json
 *.secret
 DevExpress_License.txt
+
+# Kurulum çıktıları
+cikti/
+paket.zip

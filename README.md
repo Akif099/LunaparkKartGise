@@ -3,8 +3,6 @@
 Lunaparklarda kullanılan ön ödemeli kart sisteminin masaüstü uygulaması. Gişede karta para yüklenir,
 oyuncağın başındaki el terminalinde karttan para düşer, yönetici hepsini canlı izler.
 
-> Geliştirme sürüyor. Kurulum dosyası dışındaki bölümler çalışıyor.
-
 ## Ekranlar
 
 - **Gişe:** Kart okutma, 20 TL depozitoyla kart verme, nakit veya banka kartıyla para yükleme, bakiyesi biten
@@ -12,14 +10,10 @@ oyuncağın başındaki el terminalinde karttan para düşer, yönetici hepsini 
   yönetici onayı ve nedeniyle iade edilir.
 - **El terminali:** Oyuncak bir kez seçilir, okutulan her karttan o oyuncağın fiyatı düşer.
 - **Yönetici:** Bütün yükleme ve harcamalar canlı görünür. Şüpheli gişe veya oyuncak uzaktan kilitlenir.
-  Oyuncak, kart ve personel yönetimi ile PDF raporlar buradadır.
-
+  Oyuncak, kart ve personel yönetimi ile PDF raporlar buradadır. Geçmiş bir
+  günün bütün işlemleri tek tek görülebilir.
 - **Yapay zeka asistanı:** Yönetici "Dün en çok hangi oyuncak kazandırdı?" gibi sorular sorar, Google Gemini
   lunaparkın verileriyle cevap verir. Yalnızca toplamlar gönderilir; personel adı ve kart numarası gönderilmez.
-
-## Yapılacaklar
-
-- Kurulum dosyası (setup)
 
 ## Teknolojiler
 
@@ -33,6 +27,7 @@ C# / .NET 10, Windows Forms, DevExpress WinForms 26.2, SQLite, Entity Framework 
 | `src/Lunapark.Data` | Entity Framework Core ile veri erişimi, Gemini bağlantısı |
 | `src/Lunapark.UI` | Windows Forms + DevExpress ekranları |
 | `tests/Lunapark.Tests` | Otomatik testler |
+| `setup/Lunapark.Setup` | Kurulum programı |
 
 ## Yapay zeka anahtarı
 
@@ -50,4 +45,11 @@ dotnet test
 dotnet run --project src/Lunapark.UI
 ```
 
-`DemoBaslat.cmd` iki giriş penceresini ve el terminalini birlikte açar.
+`DemoBaslat.cmd` açık Lunapark pencerelerini kapatır, sonra iki giriş penceresini ve el terminalini birlikte açar.
+
+Testler: `dotnet test tests/Lunapark.Tests`
+
+## Kurulum dosyası
+
+`SetupOlustur.cmd` tek dosyalık kurulum programını `cikti` klasörüne üretir. Kurulacak bilgisayarda .NET gerekmez.
+DevExpress deneme sürümü yeniden dağıtıma izin vermediği için üretilen dosya bu repoya konmaz.
