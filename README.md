@@ -3,7 +3,7 @@
 Lunaparklarda kullanılan ön ödemeli kart sisteminin masaüstü uygulaması. Gişede karta para yüklenir,
 oyuncağın başındaki el terminalinde karttan para düşer, yönetici hepsini canlı izler.
 
-> Geliştirme sürüyor. Yapay zeka asistanı ve kurulum dosyası dışındaki bölümler çalışıyor.
+> Geliştirme sürüyor. Kurulum dosyası dışındaki bölümler çalışıyor.
 
 ## Ekranlar
 
@@ -14,23 +14,30 @@ oyuncağın başındaki el terminalinde karttan para düşer, yönetici hepsini 
 - **Yönetici:** Bütün yükleme ve harcamalar canlı görünür. Şüpheli gişe veya oyuncak uzaktan kilitlenir.
   Oyuncak, kart ve personel yönetimi ile PDF raporlar buradadır.
 
+- **Yapay zeka asistanı:** Yönetici "Dün en çok hangi oyuncak kazandırdı?" gibi sorular sorar, Google Gemini
+  lunaparkın verileriyle cevap verir. Yalnızca toplamlar gönderilir; personel adı ve kart numarası gönderilmez.
+
 ## Yapılacaklar
 
-- Yapay zeka asistanı
 - Kurulum dosyası (setup)
 
 ## Teknolojiler
 
-C# / .NET 10, Windows Forms, DevExpress WinForms 26.2, SQLite, Entity Framework Core 10, xUnit
+C# / .NET 10, Windows Forms, DevExpress WinForms 26.2, SQLite, Entity Framework Core 10, Google Gemini API, xUnit
 
 ## Yapı
 
 | Proje | Görevi |
 |---|---|
 | `src/Lunapark.Core` | Sınıflar, iş kuralları, raporlar, arayüzler (interface) |
-| `src/Lunapark.Data` | Entity Framework Core ile veri erişimi |
+| `src/Lunapark.Data` | Entity Framework Core ile veri erişimi, Gemini bağlantısı |
 | `src/Lunapark.UI` | Windows Forms + DevExpress ekranları |
 | `tests/Lunapark.Tests` | Otomatik testler |
+
+## Yapay zeka anahtarı
+
+Asistan için Google AI Studio'dan alınan ücretsiz Gemini anahtarı gerekir. Anahtar uygulama içinden girilir,
+Windows kullanıcısına özel şifrelenip bilgisayarda saklanır, repoya yüklenmez. Anahtar yoksa diğer bölümler çalışır.
 
 ## Çalıştırma
 

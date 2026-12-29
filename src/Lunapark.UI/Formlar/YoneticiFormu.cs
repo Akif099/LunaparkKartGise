@@ -191,6 +191,7 @@ public class YoneticiFormu : TemelForm
         Ekle("btnOyuncaklar", "Oyuncaklar", () => PencereAc(() => new OyuncakYonetimFormu(_veritabani)));
         Ekle("btnKartlar", "Kartlar", () => PencereAc(() => new KartYonetimFormu(_veritabani)));
         Ekle("btnPersonel", "Personel", () => PencereAc(() => new PersonelYonetimFormu(_veritabani, _yonetici)));
+        dugmeler.Controls.Add(RenkliDugme("btnAsistan", "Asistan", () => PencereAc(() => new AsistanFormu(_veritabani)), new Size(118, 40), Renkler.Mor, 10F));
         Ekle("btnRaporlar", "Raporlar", () => PencereAc(() => new RaporFormu(_veritabani)));
 
         panel.Controls.Add(baslik);
