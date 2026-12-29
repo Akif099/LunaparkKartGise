@@ -65,3 +65,8 @@ public class OyuncakKapaliException : LunaparkException
     public OyuncakKapaliException(string ad, OyuncakDurumu durum)
         : base($"{ad} şu an hizmet vermiyor (durum: {durum.Metin()}).") { }
 }
+
+public class YapayZekaException : LunaparkException
+{
+    public YapayZekaException(string mesaj) : base(mesaj) { }
+}

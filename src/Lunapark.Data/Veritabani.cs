@@ -11,12 +11,15 @@ public class Veritabani
 
     public Veritabani(string dosyaYolu)
     {
-        string? klasor = Path.GetDirectoryName(Path.GetFullPath(dosyaYolu));
-        if (klasor is not null) Directory.CreateDirectory(klasor);
+        Klasor = Path.GetDirectoryName(Path.GetFullPath(dosyaYolu))!;
+        Directory.CreateDirectory(Klasor);
 
         _secenekler = new DbContextOptionsBuilder<LunaparkDbContext>()
             .UseSqlite($"Data Source={dosyaYolu}").Options;
     }
+
+    /// <summary>Uygulamanın bu bilgisayardaki veri klasörü.</summary>
+    public string Klasor { get; }
 
     /// <summary>Tabloları oluşturur veya son sürüme günceller.</summary>
     public void Hazirla()
