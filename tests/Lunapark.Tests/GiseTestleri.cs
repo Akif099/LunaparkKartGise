@@ -10,6 +10,19 @@ public class GiseTestleri : IDisposable
     public void Dispose() => _t.Dispose();
 
     [Fact]
+    public void Gise_listesinde_butun_kartlar_gorunur_baska_gise_ve_oyuncak_gorunmez()
+    {
+        _t.KartVer(100, no: "1001");
+        _t.KartVer(200, no: "1002");
+        _t.Yap(o => new KartServisi(o).OyuncagaBin("1001", _t.OyuncakId));
+        int digerGise = _t.Calistir(o => new GiseServisi(o).Ekle("Gişe 2").Id);
+
+        List<Islem> islemler = _t.Calistir(o => new GiseServisi(o).BugunkuIslemler(_t.GiseId));
+        Assert.Equal(new[] { "1002", "1002", "1001", "1001" }, islemler.Select(i => i.Kart.KartNo));
+        Assert.Empty(_t.Calistir(o => new GiseServisi(o).BugunkuIslemler(digerGise)));
+    }
+
+    [Fact]
     public void Kasada_yalnizca_nakit_beklenir_banka_ayri_tutulur()
     {
         string nakit = _t.KartVer(80); // Kasaya 100

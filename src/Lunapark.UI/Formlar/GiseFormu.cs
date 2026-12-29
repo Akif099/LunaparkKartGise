@@ -12,7 +12,7 @@ namespace Lunapark.UI.Formlar;
 /// <summary>Gişe görevlisinin ekranı: kart okutma, kart verme, para yükleme ve kartı geri alma.</summary>
 public class GiseFormu : TemelForm
 {
-    private record IslemSatiri(DateTime Tarih, string Islem, string Yer, decimal Tutar, decimal Kalan);
+    private record IslemSatiri(DateTime Tarih, string KartNo, string Islem, string Yer, decimal Tutar, decimal Kalan);
 
     private const int SolGenislik = 500;
     private static readonly int[] HazirTutarlar = { 50, 100, 200, 500, 1000 };
@@ -21,6 +21,9 @@ public class GiseFormu : TemelForm
     private readonly Personel _personel;
     private int? _vardiyaId;
     private Kart? _kart;
+    private List<IslemSatiri> _kartIslemleri = new();
+    private List<IslemSatiri> _giseIslemleri = new();
+    private string _giseAdi = "";
 
     private readonly LabelControl _lblGise = RenkliEtiket("lblGise", 18F, Color.White);
     private readonly TextEdit _txtKartNo = new() { Name = "txtKartNo", Width = SolGenislik };
@@ -36,6 +39,8 @@ public class GiseFormu : TemelForm
         AutoSize = true, FlowDirection = FlowDirection.TopDown, WrapContents = false, Margin = new Padding(0),
     };
     private readonly SimpleButton _btnYukle, _btnGeriAl, _btnIade, _btnKayip;
+    private readonly GroupControl _grpIslemler = new() { Name = "grpIslemler", Dock = DockStyle.Fill };
+    private readonly SimpleButton _btnTumKartlar;
     private readonly GridControl _grid = new() { Name = "grdIslemler", Dock = DockStyle.Fill };
 
     // Vardiya yokken veya gişe kilitliyken bütün ekranı kaplayan perde
@@ -58,6 +63,7 @@ public class GiseFormu : TemelForm
         _btnIade = Dugme("btnIade", "Kalan Parayı İade Et", ParaIade, 170);
         _btnKayip = Dugme("btnKayip", "Kayıp Bildir", KayipDegistir, 128);
         _btnIade.Height = _btnKayip.Height = 44;
+        _btnTumKartlar = Dugme("btnTumKartlar", "Kartı Bırak, Tüm Kartları Göster", KartiBirak, 240);
         _btnVardiyaAc = RenkliDugme("btnVardiyaAc", "VARDİYA AÇ", VardiyaAc, new Size(280, 64), Renkler.Turuncu, 16F);
 
         _icerik = Icerik();
@@ -69,7 +75,8 @@ public class GiseFormu : TemelForm
         {
             if (e.KeyCode != Keys.Enter) return; // Kart okuyucu da kodun sonunda Enter gönderir.
             e.SuppressKeyPress = true;
-            KartOkut(_txtKartNo.Text);
+            if (string.IsNullOrWhiteSpace(_txtKartNo.Text)) KartiBirak();
+            else KartOkut(_txtKartNo.Text);
         };
         FormClosing += KapanirkenSor;
 
@@ -91,6 +98,17 @@ public class GiseFormu : TemelForm
             PerdeGoster(Renkler.Kirmizi, $"{vardiya.Gise.Ad.ToUpper()} KİLİTLENDİ", "Yöneticinize başvurun.", vardiyaAcilabilir: false);
         else
             PerdeyiKaldir(vardiya);
+
+        if (vardiya is not null) GiseIslemleriniOku(veri, vardiya.Gise);
+    }
+
+    private void GiseIslemleriniOku(IVeriOturumu veri, Gise gise)
+    {
+        List<IslemSatiri> yeni = SatirYap(new GiseServisi(veri).BugunkuIslemler(gise.Id));
+        if (_giseAdi == gise.Ad && _giseIslemleri.SequenceEqual(yeni)) return; // Kaydırma ve seçim bozulmasın.
+        _giseAdi = gise.Ad;
+        _giseIslemleri = yeni;
+        if (!KartElde) ListeyiGoster();
     }
 
     private void PerdeGoster(Color renk, string baslik, string alt, bool vardiyaAcilabilir)
@@ -199,13 +217,34 @@ public class GiseFormu : TemelForm
             IslemYap(s => s.KayipDegistir(_kart!.KartNo, kayip, _vardiyaId!.Value));
     }
 
+    /// <summary>Müşteri gidince ekranı sıradaki müşteriye hazırlar.</summary>
+    private void KartiBirak()
+    {
+        _txtKartNo.Text = "";
+        KartiTemizle("KARTI OKUTUN", Renkler.Gri);
+        _txtKartNo.Focus();
+    }
+
+    /// <summary>Boştaki kart henüz kimsenin değildir, bu yüzden geçmişi gösterilmez.</summary>
+    private bool KartElde => _kart is not null && _kart.Durum != KartDurumu.Bosta;
+
+    /// <summary>Kart okutulduysa o kartın, yoksa gişedeki bütün kartların işlemlerini gösterir.</summary>
+    private void ListeyiGoster()
+    {
+        _grpIslemler.Text = KartElde ? $"Kart {_kart!.KartNo} - bütün geçmişi" : $"{_giseAdi} - bugünkü işlemler (bütün kartlar)";
+        _btnTumKartlar.Visible = KartElde;
+        _grid.DataSource = KartElde ? _kartIslemleri : _giseIslemleri;
+    }
+
+    private static List<IslemSatiri> SatirYap(IEnumerable<Islem> islemler) => islemler.Select(i => new IslemSatiri(
+        i.Tarih, i.Kart.KartNo, i.Tur.Metin(), i.Yer, i.IsaretliTutar, i.SonrakiBakiye)).ToList();
+
     private void KartiTemizle(string mesaj, Color renk)
     {
         _kart = null;
         _kartPaneli.BackColor = renk;
         _lblKart.Text = mesaj == "KARTI OKUTUN" ? "Hazır" : "Bu kart sistemde yok, işlem yapılmaz.";
         _lblBakiye.Text = mesaj;
-        _grid.DataSource = null;
         DugmeleriAyarla();
     }
 
@@ -221,9 +260,7 @@ public class GiseFormu : TemelForm
         _lblKart.Text = $"Kart {kart.KartNo}  |  {kart.Durum.Metin()}";
         _lblBakiye.Text = kart.Durum == KartDurumu.Bosta ? "YENİ KART" : $"{kart.Bakiye:N2} TL";
 
-        // Boştaki kartın önceki müşterisinin geçmişi gösterilmez.
-        _grid.DataSource = kart.Durum == KartDurumu.Bosta ? null : gecmis.Select(i => new IslemSatiri(
-            i.Tarih, i.Tur.Metin(), i.Yer, i.IsaretliTutar, i.SonrakiBakiye)).ToList();
+        _kartIslemleri = SatirYap(gecmis);
         DugmeleriAyarla();
     }
 
@@ -237,6 +274,7 @@ public class GiseFormu : TemelForm
         _btnGeriAl.Enabled = musteride && _kart!.Bakiye == 0;
         _btnIade.Enabled = musteride && _kart!.Bakiye > 0;
         _btnKayip.Enabled = musteride || _kart?.Durum == KartDurumu.Kayip;
+        ListeyiGoster();
         _btnKayip.Text = _kart?.Durum == KartDurumu.Kayip ? "Kart Bulundu" : "Kayıp Bildir";
     }
 
@@ -257,17 +295,22 @@ public class GiseFormu : TemelForm
         ust.Controls.Add(_lblGise);
         ust.Controls.Add(kapat);
 
-        var grup = new GroupControl { Text = "Bu müşterinin işlemleri", Dock = DockStyle.Fill };
-        grup.Controls.Add(_grid);
+        FlowLayoutPanel liste = Satir();
+        liste.Dock = DockStyle.Top;
+        liste.Padding = new Padding(8, 4, 8, 4);
+        liste.Controls.Add(_btnTumKartlar);
+        _grpIslemler.Controls.Add(_grid);
+        _grpIslemler.Controls.Add(liste);
         GridView gorunum = ListeGorunumu(_grid);
         SutunEkle(gorunum, nameof(IslemSatiri.Tarih), "Saat", 80, FormatType.DateTime, "HH:mm");
-        SutunEkle(gorunum, nameof(IslemSatiri.Islem), "İşlem", 140);
-        SutunEkle(gorunum, nameof(IslemSatiri.Yer), "Nereden", 140);
+        SutunEkle(gorunum, nameof(IslemSatiri.KartNo), "Kart", 70);
+        SutunEkle(gorunum, nameof(IslemSatiri.Islem), "İşlem", 130);
+        SutunEkle(gorunum, nameof(IslemSatiri.Yer), "Nereden", 120);
         SutunEkle(gorunum, nameof(IslemSatiri.Tutar), "Tutar (TL)", 100, FormatType.Numeric, "n2");
         SutunEkle(gorunum, nameof(IslemSatiri.Kalan), "Kalan (TL)", 100, FormatType.Numeric, "n2");
 
         var panel = new Panel { Dock = DockStyle.Fill };
-        panel.Controls.Add(grup);
+        panel.Controls.Add(_grpIslemler);
         panel.Controls.Add(SolPanel());
         panel.Controls.Add(ust);
         return panel;

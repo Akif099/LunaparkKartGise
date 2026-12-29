@@ -91,7 +91,7 @@ public class KartServisi
     /// <summary>Kartın şu anki müşterisine ait işlemler, yeniden eskiye.</summary>
     public List<Islem> Gecmis(Kart kart)
         => _veri.Islemler.Listele(i => i.KartId == kart.Id && i.KullanimNo == kart.KullanimNo,
-                nameof(Islem.Oyuncak), "Vardiya.Gise")
+                nameof(Islem.Kart), nameof(Islem.Oyuncak), "Vardiya.Gise")
             .OrderByDescending(i => i.Id).ToList();
 
     // ---------- El terminali ----------

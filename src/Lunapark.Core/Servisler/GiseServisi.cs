@@ -42,4 +42,13 @@ public class GiseServisi
         _veri.KilitKayitlari.Ekle(new KilitKaydi(yer, yonetici, yer.KilitNedeni));
         _veri.Kaydet();
     }
+
+    /// <summary>Bu gişede bugün yapılan işlemler, bütün kartlar için. En yeni en üsttedir.</summary>
+    public List<Islem> BugunkuIslemler(int giseId)
+    {
+        DateTime bugun = DateTime.Today;
+        return _veri.Islemler.Listele(i => i.Tarih >= bugun && i.Vardiya!.GiseId == giseId,
+                nameof(Islem.Kart), "Vardiya.Gise")
+            .OrderByDescending(i => i.Id).ToList();
+    }
 }
