@@ -43,6 +43,22 @@ public class RaporTestleri : IDisposable
     }
 
     [Fact]
+    public void Tum_islemler_raporu_secilen_gunu_tek_tek_listeler()
+    {
+        string no = _t.KartVer(150m);
+        _t.Yap(o => new KartServisi(o).OyuncagaBin(no, _t.OyuncakId));
+        _t.IslemleriDuneAl();
+
+        DataTable dun = Al(new TumIslemlerRaporu(), -1);
+        Assert.Equal(3, dun.Rows.Count);
+        Assert.Equal(new object[] { "Gişe 1", "Test Görevlisi", no, "Yükleme (nakit)", 150m, DBNull.Value, 150m },
+            dun.Rows[1].ItemArray.Skip(1));
+        Assert.Equal(new object[] { "Dönme Dolap", "El terminali", no, "Harcama", DBNull.Value, 100m, 50m },
+            dun.Rows[2].ItemArray.Skip(1));
+        Assert.Empty(Al(new TumIslemlerRaporu()).Rows);
+    }
+
+    [Fact]
     public void Baska_gunun_islemleri_rapora_girmez()
     {
         _t.KartVer(100m);

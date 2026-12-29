@@ -30,6 +30,30 @@ public class GunlukCiroRaporu : Rapor
     }
 }
 
+/// <summary>Seçilen günlerdeki her işlem tek tek, eskiden yeniye.</summary>
+public class TumIslemlerRaporu : Rapor
+{
+    public override string Ad => "Tüm İşlemler";
+
+    protected override DataTable Doldur(IVeriOturumu veri, DateTime baslangic, DateTime bitis)
+    {
+        DataTable tablo = Tablo(("Zaman", typeof(string)), ("Nereden", typeof(string)), ("Kim", typeof(string)),
+            ("Kart", typeof(string)), ("İşlem", typeof(string)), ("Alınan (TL)", typeof(decimal)),
+            ("Düşen (TL)", typeof(decimal)), ("Kalan (TL)", typeof(decimal)));
+        tablo.Columns["Kalan (TL)"]!.ExtendedProperties[Toplanmaz] = true;
+
+        var islemler = veri.Islemler.Listele(i => i.Tarih >= baslangic && i.Tarih < bitis,
+            nameof(Islem.Kart), nameof(Islem.Oyuncak), "Vardiya.Gise", "Vardiya.Personel").OrderBy(i => i.Id);
+        foreach (Islem i in islemler)
+        {
+            bool alinan = i.IsaretliTutar > 0;
+            tablo.Rows.Add(Zaman(i.Tarih), i.Yer, i.Kisi, i.Kart.KartNo, i.IslemMetni,
+                alinan ? i.Tutar : DBNull.Value, alinan ? DBNull.Value : i.Tutar, i.SonrakiBakiye);
+        }
+        return tablo;
+    }
+}
+
 /// <summary>Oyuncakların biniş sayısı ve geliri, en çok kazandırandan başlayarak.</summary>
 public class OyuncakGelirRaporu : Rapor
 {

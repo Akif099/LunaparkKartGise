@@ -31,6 +31,9 @@ public abstract class Rapor
         return tablo;
     }
 
+    /// <summary>Bu işaret olan sütunun alt toplamı alınmaz (örneğin kalan bakiye).</summary>
+    public const string Toplanmaz = "Toplanmaz";
+
     protected static decimal Topla(IEnumerable<Islem> islemler, IslemTuru tur)
         => islemler.Where(i => i.Tur == tur).Sum(i => i.Tutar);
 

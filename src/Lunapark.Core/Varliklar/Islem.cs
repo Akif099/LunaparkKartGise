@@ -45,6 +45,11 @@ public class Islem : TemelVarlik
     /// <summary>İşlemin yapıldığı gişe veya oyuncak.</summary>
     public string Yer => Vardiya?.Gise.Ad ?? Oyuncak?.Ad ?? "";
 
+    /// <summary>İşlemi yapan gişe görevlisi; oyuncakta terminal yapar.</summary>
+    public string Kisi => Vardiya?.Personel.AdSoyad ?? "El terminali";
+
+    public string IslemMetni => OdemeTuru is { } odeme ? $"{Tur.Metin()} ({odeme.Metin().ToLower()})" : Tur.Metin();
+
     /// <summary>Müşteriden alınan para artı, harcanan veya geri verilen eksi.</summary>
     public decimal IsaretliTutar => Tur is IslemTuru.Depozito or IslemTuru.Yukleme ? Tutar : -Tutar;
 }

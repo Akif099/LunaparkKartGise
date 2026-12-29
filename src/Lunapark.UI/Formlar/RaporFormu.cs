@@ -18,7 +18,7 @@ public class RaporFormu : TemelForm
     // Yeni bir rapor eklemek için sınıfını yazıp bu listeye koymak yeterlidir.
     private static readonly List<Rapor> Raporlar = new()
     {
-        new GunlukCiroRaporu(), new OyuncakGelirRaporu(), new VardiyaRaporu(), new ParaIadeRaporu(), new KilitRaporu(),
+        new GunlukCiroRaporu(), new TumIslemlerRaporu(), new OyuncakGelirRaporu(), new VardiyaRaporu(), new ParaIadeRaporu(), new KilitRaporu(),
     };
 
     private readonly ComboBoxEdit _cmbRapor = new() { Name = "cmbRapor", Width = 230 };
@@ -31,7 +31,6 @@ public class RaporFormu : TemelForm
 
     public RaporFormu(Veritabani veritabani) : base(veritabani, "Raporlar")
     {
-        StartPosition = FormStartPosition.CenterParent;
         ClientSize = new Size(1120, 560);
         MinimumSize = new Size(1110, 420);
 
@@ -52,6 +51,7 @@ public class RaporFormu : TemelForm
         ust.Controls.AddRange(new Control[]
         {
             _cmbRapor, TarihEtiketi("lblIlkGun", "Başlangıç"), _ilkGun, TarihEtiketi("lblSonGun", "Bitiş"), _sonGun,
+            Dugme("btnDun", "Dün", () => AralikSec(DateTime.Today.AddDays(-1), DateTime.Today.AddDays(-1)), 70),
             Dugme("btnBugun", "Bugün", () => AralikSec(DateTime.Today, DateTime.Today), 80),
             Dugme("btnBuAy", "Bu Ay", BuAyiSec, 80),
             Dugme("btnGoster", "Göster", Goster, 90), _btnPdf,
@@ -99,12 +99,13 @@ public class RaporFormu : TemelForm
         _gorunum.Columns.Clear();
         _grid.DataSource = tablo;
         _gorunum.PopulateColumns();
-        foreach (GridColumn sutun in _gorunum.Columns) SutunBicimle(sutun);
+        foreach (GridColumn sutun in _gorunum.Columns)
+            SutunBicimle(sutun, toplamVar: !tablo!.Columns[sutun.FieldName]!.ExtendedProperties.ContainsKey(Rapor.Toplanmaz));
         _gorunum.BestFitColumns();
         _btnPdf.Enabled = tablo!.Rows.Count > 0;
     }
 
-    private static void SutunBicimle(GridColumn sutun)
+    private static void SutunBicimle(GridColumn sutun, bool toplamVar)
     {
         sutun.Caption = sutun.FieldName; // DevExpress'in başlığı kendisi değiştirmesini önler.
         if (sutun.ColumnType == typeof(DateTime))
@@ -116,7 +117,7 @@ public class RaporFormu : TemelForm
         {
             sutun.DisplayFormat.FormatType = FormatType.Numeric;
             sutun.DisplayFormat.FormatString = "n2";
-            sutun.Summary.Add(SummaryItemType.Sum, sutun.FieldName, "{0:n2}");
+            if (toplamVar) sutun.Summary.Add(SummaryItemType.Sum, sutun.FieldName, "{0:n2}");
         }
         else if (sutun.ColumnType == typeof(int))
         {
