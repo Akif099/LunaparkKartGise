@@ -23,7 +23,6 @@ public class PersonelYonetimFormu : TemelForm
     {
         _veritabani = veritabani;
         _girisYapan = girisYapan;
-        StartPosition = FormStartPosition.CenterParent;
         ClientSize = new Size(760, 460);
         MinimumSize = new Size(600, 360);
 

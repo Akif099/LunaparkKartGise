@@ -21,7 +21,6 @@ public class OyuncakYonetimFormu : TemelForm
     public OyuncakYonetimFormu(Veritabani veritabani) : base(veritabani, "Oyuncak Yönetimi")
     {
         _veritabani = veritabani;
-        StartPosition = FormStartPosition.CenterParent;
         ClientSize = new Size(760, 480);
         MinimumSize = new Size(600, 360);
 

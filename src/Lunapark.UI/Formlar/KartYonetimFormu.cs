@@ -18,7 +18,6 @@ public class KartYonetimFormu : TemelForm
 
     public KartYonetimFormu(Veritabani veritabani) : base(veritabani, "Kartlar")
     {
-        StartPosition = FormStartPosition.CenterParent;
         ClientSize = new Size(620, 520);
 
         FlowLayoutPanel dugmeler = Satir();

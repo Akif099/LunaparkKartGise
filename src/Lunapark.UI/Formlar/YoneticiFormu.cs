@@ -152,10 +152,20 @@ public class YoneticiFormu : TemelForm
         Yenile();
     }
 
-    private void PencereAc(TemelForm form)
+    /// <summary>
+    /// Pencereyi bağımsız açar: küçültülünce veya arkaya alınınca canlı izleme yerinde kalır.
+    /// Zaten açıksa ikincisini açmaz, olanı öne getirir.
+    /// </summary>
+    private void PencereAc<T>(Func<T> olustur) where T : TemelForm
     {
-        using (form) form.ShowDialog(this);
-        Yenile();
+        T? form = Application.OpenForms.OfType<T>().FirstOrDefault();
+        if (form is null)
+        {
+            form = olustur();
+            form.Show();
+        }
+        if (form.WindowState == FormWindowState.Minimized) form.WindowState = FormWindowState.Normal;
+        form.Activate();
     }
 
     // ---------- Ekran düzeni ----------
@@ -178,10 +188,10 @@ public class YoneticiFormu : TemelForm
         dugmeler.Anchor = AnchorStyles.Right;
         void Ekle(string ad, string metin, Action is_)
             => dugmeler.Controls.Add(RenkliDugme(ad, metin, is_, new Size(118, 40), Renkler.Turuncu, 10F));
-        Ekle("btnOyuncaklar", "Oyuncaklar", () => PencereAc(new OyuncakYonetimFormu(_veritabani)));
-        Ekle("btnKartlar", "Kartlar", () => PencereAc(new KartYonetimFormu(_veritabani)));
-        Ekle("btnPersonel", "Personel", () => PencereAc(new PersonelYonetimFormu(_veritabani, _yonetici)));
-        Ekle("btnRaporlar", "Raporlar", () => PencereAc(new RaporFormu(_veritabani)));
+        Ekle("btnOyuncaklar", "Oyuncaklar", () => PencereAc(() => new OyuncakYonetimFormu(_veritabani)));
+        Ekle("btnKartlar", "Kartlar", () => PencereAc(() => new KartYonetimFormu(_veritabani)));
+        Ekle("btnPersonel", "Personel", () => PencereAc(() => new PersonelYonetimFormu(_veritabani, _yonetici)));
+        Ekle("btnRaporlar", "Raporlar", () => PencereAc(() => new RaporFormu(_veritabani)));
 
         panel.Controls.Add(baslik);
         panel.Controls.Add(dugmeler);
