@@ -32,8 +32,8 @@ public class RaporFormu : TemelForm
     public RaporFormu(Veritabani veritabani) : base(veritabani, "Raporlar")
     {
         StartPosition = FormStartPosition.CenterParent;
-        ClientSize = new Size(960, 560);
-        MinimumSize = new Size(860, 420);
+        ClientSize = new Size(1120, 560);
+        MinimumSize = new Size(1110, 420);
 
         _cmbRapor.Properties.TextEditStyle = TextEditStyles.DisableTextEditor;
         _cmbRapor.Properties.Items.AddRange(Raporlar);
@@ -51,7 +51,10 @@ public class RaporFormu : TemelForm
             kontrol.Margin = new Padding(3, 8, 8, 3);
         ust.Controls.AddRange(new Control[]
         {
-            _cmbRapor, _ilkGun, _sonGun, Dugme("btnGoster", "Göster", Goster, 100), _btnPdf,
+            _cmbRapor, TarihEtiketi("lblIlkGun", "Başlangıç"), _ilkGun, TarihEtiketi("lblSonGun", "Bitiş"), _sonGun,
+            Dugme("btnBugun", "Bugün", () => AralikSec(DateTime.Today, DateTime.Today), 80),
+            Dugme("btnBuAy", "Bu Ay", BuAyiSec, 80),
+            Dugme("btnGoster", "Göster", Goster, 90), _btnPdf,
         });
 
         _gorunum = ListeGorunumu(_grid);
@@ -61,6 +64,27 @@ public class RaporFormu : TemelForm
         Controls.Add(_grid);
         Controls.Add(ust);
         _cmbRapor.SelectedIndexChanged += (_, _) => Goster();
+        Goster();
+    }
+
+    private static LabelControl TarihEtiketi(string ad, string metin)
+    {
+        LabelControl etiket = Etiket(ad, 9F);
+        etiket.Text = metin;
+        etiket.Margin = new Padding(6, 14, 3, 3);
+        return etiket;
+    }
+
+    private void BuAyiSec()
+    {
+        DateTime ayBasi = DateTime.Today.AddDays(1 - DateTime.Today.Day);
+        AralikSec(ayBasi, ayBasi.AddMonths(1).AddDays(-1));
+    }
+
+    private void AralikSec(DateTime ilkGun, DateTime sonGun)
+    {
+        _ilkGun.DateTime = ilkGun;
+        _sonGun.DateTime = sonGun;
         Goster();
     }
 
