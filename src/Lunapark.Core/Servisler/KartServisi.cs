@@ -65,7 +65,7 @@ public class KartServisi
             throw new GecersizIslemException($"Yeni kart için en az {Kart.DepozitoTutari:N0} TL depozito alınmalıdır.");
 
         Kart kart = Getir(kartNo);
-        Vardiya vardiya = VardiyaGetir(vardiyaId);
+        Vardiya vardiya = SatisIcinVardiya(vardiyaId);
         Odeme odeme = Odeme.Olustur(odemeTuru);
 
         kart.MusteriyeVer(odeme, vardiya);
@@ -76,7 +76,7 @@ public class KartServisi
 
     public void Yukle(string kartNo, decimal tutar, OdemeTuru odemeTuru, int vardiyaId)
     {
-        Getir(kartNo).Yukle(tutar, Odeme.Olustur(odemeTuru), VardiyaGetir(vardiyaId));
+        Getir(kartNo).Yukle(tutar, Odeme.Olustur(odemeTuru), SatisIcinVardiya(vardiyaId));
         _veri.Kaydet();
     }
 
@@ -116,6 +116,14 @@ public class KartServisi
         Islem islem = Getir(kartNo).Harca(oyuncak);
         _veri.Kaydet();
         return islem;
+    }
+
+    /// <summary>Arıza bildirimini onaylamayan gişe satış yapamaz; iade ve kart geri alma etkilenmez.</summary>
+    private Vardiya SatisIcinVardiya(int id)
+    {
+        Vardiya vardiya = VardiyaGetir(id);
+        new ArizaServisi(_veri).HepsiGorulmusOlmali(id);
+        return vardiya;
     }
 
     private Vardiya VardiyaGetir(int id) => new VardiyaServisi(_veri).Getir(id);

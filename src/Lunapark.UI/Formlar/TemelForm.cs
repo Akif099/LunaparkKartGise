@@ -139,5 +139,18 @@ public abstract class TemelForm : XtraForm
         return dugme;
     }
 
+    /// <summary>Ekranın üstünde duran renkli bildirim şeridi. Yazı uzarsa alt satıra geçer.</summary>
+    protected static LabelControl Bildirim(string ad, Color renk)
+    {
+        LabelControl etiket = RenkliEtiket(ad, 13F, Color.White);
+        etiket.Appearance.BackColor = renk;
+        etiket.Appearance.TextOptions.WordWrap = WordWrap.Wrap;
+        etiket.AutoSizeMode = LabelAutoSizeMode.Vertical;
+        etiket.Padding = new Padding(14, 10, 14, 10);
+        etiket.Dock = DockStyle.Top;
+        etiket.Visible = false;
+        return etiket;
+    }
+
     protected static FlowLayoutPanel Satir() => new() { AutoSize = true, WrapContents = false, Margin = new Padding(0) };
 }

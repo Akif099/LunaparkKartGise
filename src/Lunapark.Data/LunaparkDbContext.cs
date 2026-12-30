@@ -14,6 +14,8 @@ public class LunaparkDbContext : DbContext
     public DbSet<Vardiya> Vardiyalar => Set<Vardiya>();
     public DbSet<Gise> Giseler => Set<Gise>();
     public DbSet<KilitKaydi> KilitKayitlari => Set<KilitKaydi>();
+    public DbSet<Ariza> Arizalar => Set<Ariza>();
+    public DbSet<ArizaOnayi> ArizaOnaylari => Set<ArizaOnayi>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder ayar)
     {
@@ -55,6 +57,25 @@ public class LunaparkDbContext : DbContext
         model.Entity<Personel>().HasIndex(x => x.KullaniciAdi).IsUnique();
         model.Entity<KilitKaydi>().HasOne(x => x.Personel).WithMany()
             .HasForeignKey(x => x.PersonelId).OnDelete(DeleteBehavior.Restrict);
+
+        model.Entity<Ariza>(a =>
+        {
+            a.HasOne(x => x.Oyuncak).WithMany()
+                .HasForeignKey(x => x.OyuncakId).OnDelete(DeleteBehavior.Restrict);
+            a.HasOne(x => x.Bildiren).WithMany()
+                .HasForeignKey(x => x.BildirenId).OnDelete(DeleteBehavior.Restrict);
+            a.HasMany(x => x.Onaylar).WithOne().HasForeignKey(o => o.ArizaId);
+
+            // Bir oyuncağın aynı anda tek süren arızası olabilir.
+            a.HasIndex(x => x.OyuncakId).IsUnique().HasFilter("Bitis IS NULL");
+        });
+
+        model.Entity<ArizaOnayi>(o =>
+        {
+            o.HasOne(x => x.Vardiya).WithMany()
+                .HasForeignKey(x => x.VardiyaId).OnDelete(DeleteBehavior.Restrict);
+            o.HasIndex(x => new { x.ArizaId, x.VardiyaId }).IsUnique();
+        });
 
         model.Entity<Vardiya>(v =>
         {

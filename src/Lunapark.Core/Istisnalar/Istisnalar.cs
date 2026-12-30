@@ -66,6 +66,12 @@ public class OyuncakKapaliException : LunaparkException
         : base($"{ad} şu an hizmet vermiyor (durum: {durum.Metin()}).") { }
 }
 
+public class ArizaGorulmediException : LunaparkException
+{
+    public ArizaGorulmediException(IEnumerable<string> oyuncaklar)
+        : base($"Arızalı: {string.Join(", ", oyuncaklar)}. Satıştan önce arıza bildirimini onaylayın.") { }
+}
+
 public class YapayZekaException : LunaparkException
 {
     public YapayZekaException(string mesaj) : base(mesaj) { }

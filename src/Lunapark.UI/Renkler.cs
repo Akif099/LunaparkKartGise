@@ -11,4 +11,5 @@ public static class Renkler
     public static readonly Color Gri = Color.FromArgb(92, 99, 112);
     public static readonly Color Koyu = Color.FromArgb(18, 20, 28);
     public static readonly Color AcikKirmizi = Color.FromArgb(253, 226, 226);
+    public static readonly Color AcikTuruncu = Color.FromArgb(255, 232, 204);
 }

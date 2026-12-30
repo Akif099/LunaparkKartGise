@@ -27,7 +27,10 @@ public class OyuncakDuzenleFormu : DiyalogFormu
         _minBoy.Properties.MaxValue = 250;
         _minBoy.Properties.Increment = 5;
         _durum = AlanEkle("Durum", new RadioGroup { Name = "rdoDurum", Height = 100 });
-        foreach (OyuncakDurumu durum in Enum.GetValues<OyuncakDurumu>())
+        // Arıza canlı izleme ekranından bildirilir ki bütün gişelere haber gitsin.
+        bool arizali = oyuncak?.Durum == OyuncakDurumu.Arizali;
+        _durum.Enabled = !arizali;
+        foreach (OyuncakDurumu durum in Enum.GetValues<OyuncakDurumu>().Where(d => arizali == (d == OyuncakDurumu.Arizali)))
             _durum.Properties.Items.Add(new RadioGroupItem(durum, durum.Metin()));
 
         _ad.Text = oyuncak?.Ad ?? "";

@@ -14,6 +14,7 @@ public static class EnumMetinleri
     {
         OyuncakDurumu.Bakimda => "Bakımda",
         OyuncakDurumu.Kapali => "Kapalı",
+        OyuncakDurumu.Arizali => "Arızalı",
         _ => "Açık",
     };
 

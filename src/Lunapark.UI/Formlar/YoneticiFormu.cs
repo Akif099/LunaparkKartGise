@@ -15,7 +15,7 @@ namespace Lunapark.UI.Formlar;
 /// </summary>
 public class YoneticiFormu : TemelForm
 {
-    private record NoktaSatiri(IzlemeNoktasi Nokta, string Ad, string Gorevli, decimal Bugun, string Durum, string Kilit);
+    private record NoktaSatiri(IzlemeNoktasi Nokta, string Ad, string Gorevli, decimal Bugun, string Durum, string Ariza, string Kilit);
 
     private const string TumYerler = "Tüm yerler";
 
@@ -29,6 +29,7 @@ public class YoneticiFormu : TemelForm
     private readonly LabelControl _lblHarcama = RenkliEtiket("lblHarcama", 20F, Color.White);
     private readonly LabelControl _lblKart = RenkliEtiket("lblKart", 20F, Color.White);
     private readonly LabelControl _lblYenileme = Etiket("lblYenileme", 9F);
+    private readonly LabelControl _lblArizalar = Bildirim("lblArizalar", Renkler.Turuncu);
     private readonly GridControl _grdNoktalar = new() { Name = "grdNoktalar", Dock = DockStyle.Fill };
     private readonly GridControl _grdAkis = new() { Name = "grdAkis", Dock = DockStyle.Fill };
     private readonly ComboBoxEdit _cmbYer = new() { Name = "cmbYer", Width = 140 };
@@ -44,7 +45,7 @@ public class YoneticiFormu : TemelForm
         ClientSize = new Size(1380, 760);
         MinimumSize = new Size(1200, 640);
 
-        var bolme = new SplitContainerControl { Dock = DockStyle.Fill, SplitterPosition = 640 };
+        var bolme = new SplitContainerControl { Dock = DockStyle.Fill, SplitterPosition = 690 };
         bolme.Panel1.Controls.Add(NoktaPaneli());
         bolme.Panel2.Controls.Add(AkisPaneli());
         Controls.Add(bolme);
@@ -90,6 +91,11 @@ public class YoneticiFormu : TemelForm
         _lblKart.Text = $"{yeni.Ozet.MusteridekiKart}";
         _lblYenileme.Text = $"{DateTime.Now:HH:mm:ss}";
 
+        _lblArizalar.Text = string.Join("\n", yeni.Arizalar.Select(a =>
+            $"{a.Oyuncak.ToUpper()} ARIZALI ({a.Baslangic:HH:mm})  |  {a.Giseler}"));
+        _lblArizalar.Visible = yeni.Arizalar.Count > 0;
+        _lblArizalar.Appearance.BackColor = yeni.Arizalar.All(a => a.HepsiGordu) ? Renkler.Gri : Renkler.Turuncu;
+
         // Tablolar yalnızca bir şey değiştiyse yenilenir; böylece seçim ve kaydırma bozulmaz.
         bool noktalarDegisti = _durum is null || !_durum.Noktalar.SequenceEqual(yeni.Noktalar);
         bool akisDegisti = _durum is null || !_durum.Akis.SequenceEqual(yeni.Akis);
@@ -103,7 +109,7 @@ public class YoneticiFormu : TemelForm
         var gorunum = (GridView)_grdNoktalar.MainView;
         int secili = gorunum.FocusedRowHandle;
         _grdNoktalar.DataSource = _durum!.Noktalar.Select(n => new NoktaSatiri(
-            n, n.Ad, n.Gorevli, n.GunlukTutar, n.Durum, n.Kilitli ? "Kilidi Aç" : "Kilitle")).ToList();
+            n, n.Ad, n.Gorevli, n.GunlukTutar, n.Durum, ArizaDugmesi(n), n.Kilitli ? "Kilidi Aç" : "Kilitle")).ToList();
         gorunum.FocusedRowHandle = secili;
 
         string yer = _cmbYer.Text;
@@ -112,6 +118,13 @@ public class YoneticiFormu : TemelForm
         _cmbYer.Properties.Items.AddRange(_durum.Noktalar.Select(n => n.Ad).ToArray());
         _cmbYer.EditValue = _cmbYer.Properties.Items.Contains(yer) ? yer : TumYerler;
     }
+
+    private static string ArizaDugmesi(IzlemeNoktasi nokta) => nokta.Oyuncak switch
+    {
+        OyuncakDurumu.Acik => "Arıza Bildir",
+        OyuncakDurumu.Arizali => "Tamir Edildi",
+        _ => "",
+    };
 
     private void AkisiGoster()
     {
@@ -122,7 +135,24 @@ public class YoneticiFormu : TemelForm
             .Where(a => kart == "" || a.KartNo.Contains(kart)).ToList();
     }
 
-    // ---------- Kilitleme ----------
+    // ---------- Arıza ve kilitleme ----------
+
+    private void ArizaDegistir(IzlemeNoktasi nokta)
+    {
+        bool arizali = nokta.Oyuncak == OyuncakDurumu.Arizali;
+        if (!arizali && nokta.Oyuncak != OyuncakDurumu.Acik) return;
+        if (!Onayla(arizali ? $"{nokta.Ad} tamir edildi mi? Oyuncak yeniden açılacak."
+            : $"{nokta.Ad} arızalı olarak bildirilsin mi?\n\nBütün gişelere bildirim gider, görevli onaylayana kadar o gişede satış durur."))
+            return;
+
+        Dene(o =>
+        {
+            var servis = new ArizaServisi(o);
+            if (arizali) servis.TamirEdildi(nokta.Id, _yonetici.Id);
+            else servis.Bildir(nokta.Id, _yonetici.Id);
+        });
+        Yenile();
+    }
 
     private void KilitDegistir(IzlemeNoktasi nokta)
     {
@@ -229,26 +259,34 @@ public class YoneticiFormu : TemelForm
         SutunEkle(gorunum, nameof(NoktaSatiri.Ad), "Gişe / Oyuncak", 130);
         SutunEkle(gorunum, nameof(NoktaSatiri.Gorevli), "Görevli", 110);
         SutunEkle(gorunum, nameof(NoktaSatiri.Bugun), "Bugün (TL)", 85, FormatType.Numeric, "n2");
-        SutunEkle(gorunum, nameof(NoktaSatiri.Durum), "Durum", 170);
+        SutunEkle(gorunum, nameof(NoktaSatiri.Durum), "Durum", 150);
+        SutunEkle(gorunum, nameof(NoktaSatiri.Ariza), "Arıza", 90);
         SutunEkle(gorunum, nameof(NoktaSatiri.Kilit), "Kilit", 85);
         var kilit = gorunum.Columns[nameof(NoktaSatiri.Kilit)];
-        kilit.AppearanceCell.Font = new Font("Segoe UI", 9F, FontStyle.Bold | FontStyle.Underline);
+        var ariza = gorunum.Columns[nameof(NoktaSatiri.Ariza)];
+        kilit.AppearanceCell.Font = ariza.AppearanceCell.Font = new Font("Segoe UI", 9F, FontStyle.Bold | FontStyle.Underline);
+        ariza.AppearanceCell.ForeColor = Renkler.Turuncu;
         kilit.AppearanceCell.ForeColor = Renkler.Kirmizi;
 
         gorunum.RowStyle += (_, e) =>
         {
-            if (gorunum.GetRow(e.RowHandle) is not NoktaSatiri { Nokta.Kilitli: true }) return;
-            e.Appearance.BackColor = Renkler.AcikKirmizi;
+            if (gorunum.GetRow(e.RowHandle) is not NoktaSatiri { Nokta: var nokta }) return;
+            if (!nokta.Kilitli && nokta.Oyuncak != OyuncakDurumu.Arizali) return;
+            e.Appearance.BackColor = nokta.Kilitli ? Renkler.AcikKirmizi : Renkler.AcikTuruncu;
             e.HighPriority = true;
         };
         // Basıldığı anda çalışır; böylece fare hafif kaysa veya liste o sırada yenilense de tıklama kaybolmaz.
         gorunum.MouseDown += (_, e) =>
         {
             var yer = gorunum.CalcHitInfo(e.Location);
-            if (e.Button != MouseButtons.Left || !yer.InRowCell || yer.Column != kilit) return;
+            if (e.Button != MouseButtons.Left || !yer.InRowCell || (yer.Column != kilit && yer.Column != ariza)) return;
             if (gorunum.GetRow(yer.RowHandle) is not NoktaSatiri satir) return;
             DXMouseEventArgs.GetMouseArgs(e).Handled = true;
-            BeginInvoke(() => KilitDegistir(satir.Nokta));
+            BeginInvoke(() =>
+            {
+                if (yer.Column == kilit) KilitDegistir(satir.Nokta);
+                else ArizaDegistir(satir.Nokta);
+            });
         };
 
         FlowLayoutPanel ust = Satir();
@@ -258,6 +296,7 @@ public class YoneticiFormu : TemelForm
 
         var grup = new GroupControl { Text = "Gişeler ve oyuncaklar", Dock = DockStyle.Fill };
         grup.Controls.Add(_grdNoktalar);
+        grup.Controls.Add(_lblArizalar);
         grup.Controls.Add(ust);
         return grup;
     }

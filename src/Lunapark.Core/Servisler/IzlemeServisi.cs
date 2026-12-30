@@ -6,13 +6,17 @@ namespace Lunapark.Core.Servisler;
 public record IzlemeOzeti(decimal NakitYukleme, decimal BankaYukleme, decimal Harcama, int MusteridekiKart);
 
 /// <summary>Yönetici ekranındaki tek bir gişe veya oyuncak.</summary>
-public record IzlemeNoktasi(bool GiseMi, int Id, string Ad, string Gorevli, decimal GunlukTutar, bool Kilitli, string Durum);
+public record IzlemeNoktasi(bool GiseMi, int Id, string Ad, string Gorevli, decimal GunlukTutar, bool Kilitli, string Durum,
+    OyuncakDurumu? Oyuncak = null);
 
 /// <summary>Canlı akıştaki bir satır.</summary>
 public record AkisSatiri(int Id, DateTime Tarih, string Yer, string Kisi, string KartNo, string Islem,
     decimal Tutar, decimal Kalan, bool GirisMi);
 
-public record IzlemeDurumu(IzlemeOzeti Ozet, List<IzlemeNoktasi> Noktalar, List<AkisSatiri> Akis);
+/// <summary>Süren bir arıza ve hangi gişelerin gördüğü.</summary>
+public record ArizaDurumu(string Oyuncak, DateTime Baslangic, string Giseler, bool HepsiGordu);
+
+public record IzlemeDurumu(IzlemeOzeti Ozet, List<IzlemeNoktasi> Noktalar, List<AkisSatiri> Akis, List<ArizaDurumu> Arizalar);
 
 /// <summary>Yöneticinin canlı izleme ekranı için bir günün durumunu hazırlar.</summary>
 public class IzlemeServisi
@@ -29,7 +33,7 @@ public class IzlemeServisi
         DateTime baslangic = gun.Date, bitis = baslangic.AddDays(1);
         List<Islem> islemler = _veri.Islemler.Listele(i => i.Tarih >= baslangic && i.Tarih < bitis,
             nameof(Islem.Kart), nameof(Islem.Oyuncak), "Vardiya.Gise", "Vardiya.Personel");
-        List<Vardiya> aciklar = _veri.Vardiyalar.Listele(v => v.KapanisZamani == null, nameof(Vardiya.Personel));
+        List<Vardiya> aciklar = _veri.Vardiyalar.Listele(v => v.KapanisZamani == null, nameof(Vardiya.Personel), nameof(Vardiya.Gise));
 
         decimal Yukleme(OdemeTuru odeme) => islemler
             .Where(i => i.Tur == IslemTuru.Yukleme && i.OdemeTuru == odeme).Sum(i => i.Tutar);
@@ -51,7 +55,7 @@ public class IzlemeServisi
         {
             noktalar.Add(new IzlemeNoktasi(false, o.Id, o.Ad, "",
                 islemler.Where(i => i.OyuncakId == o.Id).Sum(i => i.Tutar),
-                o.Kilitli, o.Kilitli ? $"KİLİTLİ: {o.KilitNedeni}" : o.Durum.Metin()));
+                o.Kilitli, o.Kilitli ? $"KİLİTLİ: {o.KilitNedeni}" : o.Durum.Metin(), o.Durum));
         }
 
         var akis = islemler.OrderByDescending(i => i.Id).Select(i => new AkisSatiri(
@@ -59,6 +63,16 @@ public class IzlemeServisi
             i.Kart.KartNo, i.IslemMetni,
             i.IsaretliTutar, i.SonrakiBakiye, i.IsaretliTutar > 0)).ToList();
 
-        return new IzlemeDurumu(ozet, noktalar, akis);
+        List<ArizaDurumu> arizalar = new ArizaServisi(_veri).Surenler().Select(a => ArizaOzeti(a, aciklar)).ToList();
+        return new IzlemeDurumu(ozet, noktalar, akis, arizalar);
+    }
+
+    private static ArizaDurumu ArizaOzeti(Ariza ariza, List<Vardiya> acikVardiyalar)
+    {
+        IEnumerable<string> giseler = acikVardiyalar.OrderBy(v => v.GiseId).Select(v =>
+            ariza.Onay(v.Id) is { } onay ? $"{v.Gise.Ad} gördü {onay.Zaman:HH:mm}" : $"{v.Gise.Ad} BEKLİYOR");
+        return new ArizaDurumu(ariza.Oyuncak.Ad, ariza.Baslangic,
+            acikVardiyalar.Count == 0 ? "Açık gişe yok" : string.Join(", ", giseler),
+            acikVardiyalar.All(v => ariza.Onay(v.Id) is not null));
     }
 }

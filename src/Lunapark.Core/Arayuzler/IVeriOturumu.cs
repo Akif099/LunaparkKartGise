@@ -15,5 +15,6 @@ public interface IVeriOturumu : IDisposable
     IRepository<Vardiya> Vardiyalar { get; }
     IRepository<Gise> Giseler { get; }
     IRepository<KilitKaydi> KilitKayitlari { get; }
+    IRepository<Ariza> Arizalar { get; }
     void Kaydet();
 }

@@ -43,13 +43,19 @@ public class GiseFormu : TemelForm
     private readonly SimpleButton _btnTumKartlar;
     private readonly GridControl _grid = new() { Name = "grdIslemler", Dock = DockStyle.Fill };
 
-    // Vardiya yokken veya gişe kilitliyken bütün ekranı kaplayan perde
+    // Onaylanan arıza, tamir edilene kadar listenin üstünde yazılı kalır.
+    private static readonly TimeSpan TamirHaberSuresi = TimeSpan.FromMinutes(10);
+    private readonly LabelControl _lblAriza = Bildirim("lblAriza", Renkler.Turuncu);
+    private readonly LabelControl _lblTamir = Bildirim("lblTamir", Renkler.Yesil);
+    private List<int> _gorulecekArizalar = new();
+
+    // Vardiya yokken, gişe kilitliyken veya yeni arıza varken bütün ekranı kaplayan perde
     private readonly Control _icerik;
     private bool _perdeAcik = true;
-    private readonly TableLayoutPanel _perde = new() { Name = "pnlPerde", Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 5 };
+    private readonly TableLayoutPanel _perde = new() { Name = "pnlPerde", Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 6 };
     private readonly LabelControl _lblPerde = RenkliEtiket("lblPerde", 36F, Color.White);
     private readonly LabelControl _lblPerdeAlt = RenkliEtiket("lblPerdeAlt", 15F, Color.White, FontStyle.Regular);
-    private readonly SimpleButton _btnVardiyaAc;
+    private readonly SimpleButton _btnVardiyaAc, _btnGordum;
 
     public GiseFormu(Veritabani veritabani, Personel personel) : base(veritabani, "Lunapark - Gişe")
     {
@@ -65,6 +71,8 @@ public class GiseFormu : TemelForm
         _btnIade.Height = _btnKayip.Height = 44;
         _btnTumKartlar = Dugme("btnTumKartlar", "Kartı Bırak, Tüm Kartları Göster", KartiBirak, 240);
         _btnVardiyaAc = RenkliDugme("btnVardiyaAc", "VARDİYA AÇ", VardiyaAc, new Size(280, 64), Renkler.Turuncu, 16F);
+        _btnGordum = RenkliDugme("btnGordum", "GÖRDÜM", ArizayiGordum, new Size(280, 64), Renkler.Lacivert, 16F);
+        _btnGordum.AllowFocus = false; // Kart okuyucunun gönderdiği Enter, bildirimi görülmeden onaylamasın.
 
         _icerik = Icerik();
         PerdeyiKur();
@@ -93,13 +101,45 @@ public class GiseFormu : TemelForm
         _vardiyaId = vardiya?.Id;
 
         if (vardiya is null)
-            PerdeGoster(Renkler.Lacivert, $"Hoş geldin {_personel.AdSoyad}", "Çalışmaya başlamak için vardiya aç.", vardiyaAcilabilir: true);
+            PerdeGoster(Renkler.Lacivert, $"Hoş geldin {_personel.AdSoyad}", "Çalışmaya başlamak için vardiya aç.", _btnVardiyaAc);
         else if (vardiya.Gise.Kilitli)
-            PerdeGoster(Renkler.Kirmizi, $"{vardiya.Gise.Ad.ToUpper()} KİLİTLENDİ", "Yöneticinize başvurun.", vardiyaAcilabilir: false);
-        else
+            PerdeGoster(Renkler.Kirmizi, $"{vardiya.Gise.Ad.ToUpper()} KİLİTLENDİ", "Yöneticinize başvurun.");
+        else if (!ArizaSor(veri, vardiya))
             PerdeyiKaldir(vardiya);
 
         if (vardiya is not null) GiseIslemleriniOku(veri, vardiya.Gise);
+    }
+
+    // ---------- Arıza bildirimi ----------
+
+    /// <summary>Bu gişenin görmediği arıza varsa ekranı kaplar. Her arıza yalnızca bir kez sorulur.</summary>
+    private bool ArizaSor(IVeriOturumu veri, Vardiya vardiya)
+    {
+        var servis = new ArizaServisi(veri);
+        List<Ariza> surenler = servis.Surenler();
+        BildirimYaz(_lblAriza, "ARIZALI", surenler.Select(a => $"{a.Oyuncak.Ad} ({a.Baslangic:HH:mm})"));
+        BildirimYaz(_lblTamir, "TEKRAR AÇILDI", servis.TamirEdilenler(DateTime.Now - TamirHaberSuresi));
+
+        List<Ariza> yeniler = surenler.Where(a => a.Onay(vardiya.Id) is null).ToList();
+        _gorulecekArizalar = yeniler.Select(a => a.Id).ToList();
+        if (yeniler.Count == 0) return false;
+
+        PerdeGoster(Renkler.Turuncu, $"{string.Join(", ", yeniler.Select(a => a.Oyuncak.Ad.ToUpper()))} ARIZALI",
+            "Bu oyuncağa binmek isteyen müşterileri bilgilendirin.", _btnGordum);
+        return true;
+    }
+
+    private void ArizayiGordum()
+    {
+        Dene(o => new ArizaServisi(o).Goruldu(_gorulecekArizalar, _vardiyaId!.Value));
+        Dene(DurumuOku);
+    }
+
+    private static void BildirimYaz(LabelControl etiket, string baslik, IEnumerable<string> oyuncaklar)
+    {
+        string liste = string.Join(", ", oyuncaklar);
+        etiket.Text = $"{baslik}: {liste}";
+        etiket.Visible = liste != "";
     }
 
     private void GiseIslemleriniOku(IVeriOturumu veri, Gise gise)
@@ -111,12 +151,13 @@ public class GiseFormu : TemelForm
         if (!KartElde) ListeyiGoster();
     }
 
-    private void PerdeGoster(Color renk, string baslik, string alt, bool vardiyaAcilabilir)
+    private void PerdeGoster(Color renk, string baslik, string alt, SimpleButton? dugme = null)
     {
         _perde.BackColor = renk;
         _lblPerde.Text = baslik;
         _lblPerdeAlt.Text = alt;
-        _btnVardiyaAc.Visible = vardiyaAcilabilir;
+        _btnVardiyaAc.Visible = dugme == _btnVardiyaAc;
+        _btnGordum.Visible = dugme == _btnGordum;
         _icerik.Enabled = _icerik.Visible = false;
         _perde.Visible = _perdeAcik = true;
     }
@@ -311,6 +352,8 @@ public class GiseFormu : TemelForm
 
         var panel = new Panel { Dock = DockStyle.Fill };
         panel.Controls.Add(_grpIslemler);
+        panel.Controls.Add(_lblTamir);
+        panel.Controls.Add(_lblAriza);
         panel.Controls.Add(SolPanel());
         panel.Controls.Add(ust);
         return panel;
@@ -356,12 +399,12 @@ public class GiseFormu : TemelForm
     private void PerdeyiKur()
     {
         _perde.RowStyles.Add(new RowStyle(SizeType.Percent, 50));
-        for (int i = 0; i < 3; i++) _perde.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        for (int i = 0; i < 4; i++) _perde.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         _perde.RowStyles.Add(new RowStyle(SizeType.Percent, 50));
         _perde.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
 
         int satir = 1;
-        foreach (Control kontrol in new Control[] { _lblPerde, _lblPerdeAlt, _btnVardiyaAc })
+        foreach (Control kontrol in new Control[] { _lblPerde, _lblPerdeAlt, _btnVardiyaAc, _btnGordum })
         {
             kontrol.Anchor = AnchorStyles.None;
             kontrol.Margin = new Padding(12);

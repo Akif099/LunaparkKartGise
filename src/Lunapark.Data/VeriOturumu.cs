@@ -20,6 +20,7 @@ public class VeriOturumu : IVeriOturumu
         Vardiyalar = new EfRepository<Vardiya>(db);
         Giseler = new EfRepository<Gise>(db);
         KilitKayitlari = new EfRepository<KilitKaydi>(db);
+        Arizalar = new EfRepository<Ariza>(db);
     }
 
     public IRepository<Kart> Kartlar { get; }
@@ -29,6 +30,7 @@ public class VeriOturumu : IVeriOturumu
     public IRepository<Vardiya> Vardiyalar { get; }
     public IRepository<Gise> Giseler { get; }
     public IRepository<KilitKaydi> KilitKayitlari { get; }
+    public IRepository<Ariza> Arizalar { get; }
 
     public void Kaydet()
     {

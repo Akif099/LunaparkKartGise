@@ -12,6 +12,9 @@ oyuncağın başındaki el terminalinde karttan para düşer, yönetici hepsini 
 - **Yönetici:** Bütün yükleme ve harcamalar canlı görünür. Şüpheli gişe veya oyuncak uzaktan kilitlenir.
   Oyuncak, kart ve personel yönetimi ile PDF raporlar buradadır. Geçmiş bir
   günün bütün işlemleri tek tek görülebilir.
+- **Arıza bildirimi:** Yönetici bozulan oyuncağın yanındaki "Arıza Bildir"e basınca bütün gişelerin ekranı uyarıyla
+  kaplanır. Görevli "Gördüm" demeden o gişede kart verilemez ve para yüklenemez. Her arıza bir kez sorulur, sonra tamir
+  edilene kadar ekranın yanında yazılı kalır. Yönetici hangi gişenin gördüğünü izler.
 - **Yapay zeka asistanı:** Yönetici "Dün en çok hangi oyuncak kazandırdı?" gibi sorular sorar, Google Gemini
   lunaparkın verileriyle cevap verir. Yalnızca toplamlar gönderilir; personel adı ve kart numarası gönderilmez.
 

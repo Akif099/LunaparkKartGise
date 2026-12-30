@@ -19,6 +19,7 @@ public class OyuncakServisi
     public Oyuncak Ekle(string ad, decimal fiyat, int minBoyCm, OyuncakDurumu durum = OyuncakDurumu.Acik)
     {
         var oyuncak = new Oyuncak(ad, fiyat, minBoyCm);
+        ArizaBuradanDegismez(oyuncak, durum);
         oyuncak.DurumDegistir(durum);
         AdBenzersizOlmali(oyuncak);
 
@@ -30,6 +31,7 @@ public class OyuncakServisi
     public void Guncelle(int id, string ad, decimal fiyat, int minBoyCm, OyuncakDurumu durum)
     {
         Oyuncak oyuncak = Getir(id);
+        ArizaBuradanDegismez(oyuncak, durum);
         oyuncak.Guncelle(ad, fiyat, minBoyCm);
         oyuncak.DurumDegistir(durum);
         AdBenzersizOlmali(oyuncak);
@@ -40,12 +42,19 @@ public class OyuncakServisi
     public void Sil(int id)
     {
         Oyuncak oyuncak = Getir(id);
-        if (_veri.Islemler.VarMi(i => i.OyuncakId == id))
+        if (_veri.Islemler.VarMi(i => i.OyuncakId == id) || _veri.Arizalar.VarMi(a => a.OyuncakId == id))
             throw new GecersizIslemException(
                 $"{oyuncak.Ad} daha önce kullanıldığı için silinemez. Bunun yerine durumunu Kapalı yapın.");
 
         _veri.Oyuncaklar.Sil(oyuncak);
         _veri.Kaydet();
+    }
+
+    /// <summary>Arıza ancak ArizaServisi ile başlar ve biter; yoksa gişelerin haberi olmaz.</summary>
+    private static void ArizaBuradanDegismez(Oyuncak oyuncak, OyuncakDurumu yeni)
+    {
+        if ((oyuncak.Durum == OyuncakDurumu.Arizali) != (yeni == OyuncakDurumu.Arizali))
+            throw new GecersizIslemException("Arıza, canlı izleme ekranından bildirilir ve kapatılır.");
     }
 
     private void AdBenzersizOlmali(Oyuncak oyuncak)

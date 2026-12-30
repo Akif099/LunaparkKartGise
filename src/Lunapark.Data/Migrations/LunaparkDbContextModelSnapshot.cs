@@ -17,6 +17,60 @@ namespace Lunapark.Data.Migrations
 #pragma warning disable 612, 618
             modelBuilder.HasAnnotation("ProductVersion", "10.0.16");
 
+            modelBuilder.Entity("Lunapark.Core.Varliklar.Ariza", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("Baslangic")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("BildirenId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("Bitis")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("OyuncakId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BildirenId");
+
+                    b.HasIndex("OyuncakId")
+                        .IsUnique()
+                        .HasFilter("Bitis IS NULL");
+
+                    b.ToTable("Arizalar");
+                });
+
+            modelBuilder.Entity("Lunapark.Core.Varliklar.ArizaOnayi", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("ArizaId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("VardiyaId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("Zaman")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("VardiyaId");
+
+                    b.HasIndex("ArizaId", "VardiyaId")
+                        .IsUnique();
+
+                    b.ToTable("ArizaOnaylari");
+                });
+
             modelBuilder.Entity("Lunapark.Core.Varliklar.Gise", b =>
                 {
                     b.Property<int>("Id")
@@ -272,6 +326,42 @@ namespace Lunapark.Data.Migrations
                     b.ToTable("Vardiyalar");
                 });
 
+            modelBuilder.Entity("Lunapark.Core.Varliklar.Ariza", b =>
+                {
+                    b.HasOne("Lunapark.Core.Varliklar.Personel", "Bildiren")
+                        .WithMany()
+                        .HasForeignKey("BildirenId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Lunapark.Core.Varliklar.Oyuncak", "Oyuncak")
+                        .WithMany()
+                        .HasForeignKey("OyuncakId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Bildiren");
+
+                    b.Navigation("Oyuncak");
+                });
+
+            modelBuilder.Entity("Lunapark.Core.Varliklar.ArizaOnayi", b =>
+                {
+                    b.HasOne("Lunapark.Core.Varliklar.Ariza", null)
+                        .WithMany("Onaylar")
+                        .HasForeignKey("ArizaId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Lunapark.Core.Varliklar.Vardiya", "Vardiya")
+                        .WithMany()
+                        .HasForeignKey("VardiyaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Vardiya");
+                });
+
             modelBuilder.Entity("Lunapark.Core.Varliklar.Islem", b =>
                 {
                     b.HasOne("Lunapark.Core.Varliklar.Kart", "Kart")
@@ -332,6 +422,11 @@ namespace Lunapark.Data.Migrations
                     b.Navigation("Gise");
 
                     b.Navigation("Personel");
+                });
+
+            modelBuilder.Entity("Lunapark.Core.Varliklar.Ariza", b =>
+                {
+                    b.Navigation("Onaylar");
                 });
 
             modelBuilder.Entity("Lunapark.Core.Varliklar.Kart", b =>
