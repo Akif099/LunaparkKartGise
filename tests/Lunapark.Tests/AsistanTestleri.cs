@@ -56,7 +56,10 @@ public class AsistanTestleri : IDisposable
         _t.Yap(o => new KartServisi(o).OyuncagaBin(no, _t.OyuncakId));
         _t.Yap(o => new KartServisi(o).KalanParayiIadeEt(no, "Gizli neden", "mudur", TestVeritabani.Sifre, _t.VardiyaId));
 
+        _t.Yap(o => new OyuncakServisi(o).Ekle("Boş Oyuncak", 50m, 0));
+
         string ozet = _t.Calistir(Asistan.VeriOzeti);
+        Assert.Contains("Boş Oyuncak: 0 biniş", ozet);
         Assert.Contains("Dönme Dolap: 1 biniş", ozet);
         Assert.Contains("Gişe 1: 1 yükleme", ozet);
         foreach (string gizli in new[] { "Test Görevlisi", "Test Yönetici", "987654", "Gizli neden" })

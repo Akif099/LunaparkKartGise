@@ -70,6 +70,14 @@ public class Asistan
                      .GroupBy(i => (Gun: i.Tarih.Date, i.Yer)).OrderBy(g => g.Key.Gun))
             metin.AppendLine($"{g.Key.Gun:dd.MM.yyyy} {g.Key.Yer}: {g.Count()} biniş, {g.Sum(i => i.Tutar):N2} TL");
 
+        // Hiç binilmeyenler de yazılır, yoksa asistan onlar hakkında bilgi olmadığını sanır.
+        metin.AppendLine($"\nOYUNCAKLARIN {GunSayisi} GÜNLÜK TOPLAMI (0 biniş, hiç binilmedi demektir)");
+        foreach (Oyuncak o in veri.Oyuncaklar.Listele())
+        {
+            List<Islem> binisler = islemler.Where(i => i.Tur == IslemTuru.Harcama && i.OyuncakId == o.Id).ToList();
+            metin.AppendLine($"{o.Ad}: {binisler.Count} biniş, {binisler.Sum(i => i.Tutar):N2} TL");
+        }
+
         metin.AppendLine("\nGİŞELERİN GÜNLÜK YÜKLEMESİ");
         foreach (var g in islemler.Where(i => i.Tur == IslemTuru.Yukleme)
                      .GroupBy(i => (Gun: i.Tarih.Date, i.Yer)).OrderBy(g => g.Key.Gun))
